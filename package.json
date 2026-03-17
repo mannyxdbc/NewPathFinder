@@ -16,7 +16,20 @@
     "import:canada:csv": "tsx scripts/import-statcan-csv.ts",
     "import:bc": "tsx scripts/import-bc-universities.ts",
     "import:canada:all": "tsx scripts/import-all-canada.ts",
-    "import:ipeds": "tsx scripts/import-ipeds-data.ts"
+    "import:ipeds": "tsx scripts/import-ipeds-data.ts",
+    "verify:links": "tsx scripts/verify-program-links.ts",
+    "fix:links": "tsx scripts/fix-program-links.ts",
+    "scrape:fix-urls": "tsx scripts/scrape-and-fix-urls.ts",
+    "find:urls": "tsx scripts/intelligent-url-finder.ts",
+    "import:urls": "tsx scripts/add-urls-via-csv.ts",
+    "update:urls": "tsx scripts/update-missing-urls.ts",
+    "update:urls:dry": "tsx scripts/update-missing-urls.ts --dry-run",
+    "cleanup:urls": "tsx scripts/cleanup-bad-urls.ts",
+    "cleanup:urls:apply": "tsx scripts/cleanup-bad-urls.ts --apply",
+    "set:school-urls": "tsx scripts/set-school-websites.ts",
+    "set:school-urls:apply": "tsx scripts/set-school-websites.ts --apply",
+    "fix:slugs": "tsx scripts/fix-duplicate-slugs.ts",
+    "fix:slugs:apply": "tsx scripts/fix-duplicate-slugs.ts --apply"
   },
   "repository": {
     "type": "git",

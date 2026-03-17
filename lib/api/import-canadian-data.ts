@@ -45,7 +45,7 @@ export async function importCanadianUniversities() {
           slug: university.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
           city: university.city,
           state_province: university.province,
-          country: 'CA',
+          country: 'Canada',
           website: `https://${university.name.toLowerCase().replace(/\s+/g, '')}.ca`
         })
         .select()
@@ -60,6 +60,11 @@ export async function importCanadianUniversities() {
       console.log(`  ✓ Created school: ${university.name}`)
     } else {
       console.log(`  ✓ School exists: ${university.name}`)
+    }
+
+    if (!school) {
+      console.error(`  ❌ School is null after insert, skipping: ${university.name}`)
+      continue
     }
 
     // 2. Import programs

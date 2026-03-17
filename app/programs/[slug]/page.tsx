@@ -82,7 +82,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
   return (
     <>
       <Navigation />
-      <main>
+      <main id="main-content">
         <div className="profile-wrap">
           <Link href="/programs" className="back-btn" aria-label="Back to Programs">
             ← Back to Programs
@@ -120,11 +120,11 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
             </div>
             <div className="profile-actions">
               {tuitionData?.total_tuition && (
-                <button className="act-btn act-outline" aria-label={`Total tuition: ${tuitionData.total_tuition.toLocaleString()} ${tuitionData.currency || 'USD'}`}>
+                <div className="act-btn act-outline" aria-label={`Total tuition: ${tuitionData.total_tuition.toLocaleString()} ${tuitionData.currency || 'USD'}`}>
                   ${tuitionData.total_tuition.toLocaleString()}
-                </button>
+                </div>
               )}
-              <button className="act-btn act-primary" aria-label="Save program">Save</button>
+              <button className="act-btn act-primary" aria-label="Save program (coming soon)" aria-disabled="true" title="Coming soon">Save</button>
               <Link href={`/compare?programs=${program.id}`} className="act-btn act-teal" aria-label="Compare this program">
                 Compare
               </Link>
@@ -138,9 +138,9 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
           )}
 
           <div className="highlights-box">
-            <div className="data-section-title">Program Highlights</div>
+            <h2 className="data-section-title">Program Highlights</h2>
             <div className="highlight-item">
-              <span className="highlight-icon">📚</span>
+              <span className="highlight-icon" aria-hidden="true">📚</span>
               <span className="highlight-text">
                 <strong>Duration:</strong> {program.duration_months ? `${program.duration_months} months` : 'N/A'}
                 {program.duration_semesters && ` (${program.duration_semesters} semesters)`}
@@ -148,7 +148,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
             </div>
             {program.format && (
               <div className="highlight-item">
-                <span className="highlight-icon">💻</span>
+                <span className="highlight-icon" aria-hidden="true">💻</span>
                 <span className="highlight-text">
                   <strong>Format:</strong> {program.format}
                 </span>
@@ -156,7 +156,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
             )}
             {program.credit_hours && (
               <div className="highlight-item">
-                <span className="highlight-icon">🎓</span>
+                <span className="highlight-icon" aria-hidden="true">🎓</span>
                 <span className="highlight-text">
                   <strong>Credit Hours:</strong> {program.credit_hours}
                 </span>
@@ -164,7 +164,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
             )}
             {tuitionData?.total_tuition && (
               <div className="highlight-item">
-                <span className="highlight-icon">💰</span>
+                <span className="highlight-icon" aria-hidden="true">💰</span>
                 <span className="highlight-text">
                   <strong>Total Tuition:</strong> ${tuitionData.total_tuition.toLocaleString()} {tuitionData.currency || 'USD'}
                 </span>
@@ -174,7 +174,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
 
           <div className="section-grid">
             <div className="data-section">
-              <div className="data-section-title">Program Basics</div>
+              <h2 className="data-section-title">Program Basics</h2>
               <div className="data-row">
                 <span className="dk">Duration</span>
                 <span className="dv">
@@ -197,7 +197,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
 
             {tuitionData && (
               <div className="data-section">
-                <div className="data-section-title">Tuition & Fees</div>
+                <h2 className="data-section-title">Tuition & Fees</h2>
                 {tuitionData.total_tuition && (
                   <div className="data-row">
                     <span className="dk">Total Cost</span>
@@ -237,7 +237,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
           <div className="section-grid">
             {admissionReqs && (
               <div className="data-section">
-                <div className="data-section-title">Admission Stats</div>
+                <h2 className="data-section-title">Admission Stats</h2>
                 {admissionReqs.gpa_average && (
                   <div className="data-row">
                     <span className="dk">Average GPA</span>
@@ -267,7 +267,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
 
             {admissionReqs && (
               <div className="data-section">
-                <div className="data-section-title">Application Requirements</div>
+                <h2 className="data-section-title">Application Requirements</h2>
                 {admissionReqs.gpa_minimum && (
                   <div className="data-row">
                     <span className="dk">Minimum GPA</span>
@@ -324,7 +324,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
 
           {advisors && advisors.length > 0 && (
             <>
-              <div className="data-section-title" style={{marginTop: '2rem'}}>Admissions Contact</div>
+              <h2 className="data-section-title" style={{marginTop: '2rem'}}>Admissions Contact</h2>
               {advisors.map((advisor: any, idx: number) => (
                 <div key={idx} className="advisor-card">
                   <div className="advisor-left">
@@ -381,7 +381,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
           )}
 
           <div className="data-section" style={{marginTop: '2rem'}}>
-            <div className="data-section-title">Tags</div>
+            <h2 className="data-section-title">Tags</h2>
             <div style={{display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.75rem'}}>
               {program.degree_type && <span className="ptag">{program.degree_type}</span>}
               {program.program_levels?.name && <span className="ptag">{program.program_levels.name}</span>}

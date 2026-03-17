@@ -1,12 +1,23 @@
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
+import { createClient } from '@/lib/supabase/server'
 
-export default function Home() {
+export default async function Home() {
+  const supabase = await createClient()
+
+  const [{ count: programCount }, { count: schoolCount }] = await Promise.all([
+    supabase.from('programs').select('*', { count: 'exact', head: true }).eq('is_published', true),
+    supabase.from('schools').select('*', { count: 'exact', head: true }),
+  ])
+
+  const programs = programCount ?? 0
+  const schools = schoolCount ?? 0
+
   return (
     <>
       <Navigation />
 
-      <main>
+      <main id="main-content">
         {/* Hero Section */}
         <div className="hero-wrap">
           <div className="hero-bg" aria-hidden="true" />
@@ -23,12 +34,12 @@ export default function Home() {
             </p>
             <div className="hero-stats">
               <div className="hero-stat">
-                <div className="hero-stat-n">196</div>
+                <div className="hero-stat-n">{programs.toLocaleString()}+</div>
                 <div className="hero-stat-l">Programs</div>
               </div>
               <div className="hero-stat">
-                <div className="hero-stat-n">43</div>
-                <div className="hero-stat-l">Schools</div>
+                <div className="hero-stat-n">{schools}+</div>
+                <div className="hero-stat-l">Universities</div>
               </div>
               <div className="hero-stat">
                 <div className="hero-stat-n">3</div>

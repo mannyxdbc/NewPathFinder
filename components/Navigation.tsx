@@ -12,7 +12,7 @@ export default function Navigation() {
         <div className="topbar-logo-dot" />
         ScholarPath
       </Link>
-      <div className="topbar-nav" role="list">
+      <div className="topbar-nav">
         <Link
           href="/programs"
           className={`topbar-btn ${pathname === '/programs' ? 'active' : ''}`}

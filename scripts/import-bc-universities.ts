@@ -97,6 +97,11 @@ async function main() {
         console.log(`  ✓ School exists`)
       }
 
+      if (!school) {
+        errors++
+        continue
+      }
+
       // Import programs
       for (const program of universityPrograms) {
         try {

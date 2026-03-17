@@ -5,7 +5,7 @@ export default function AboutPage() {
   return (
     <>
       <Navigation />
-      <main>
+      <main id="main-content">
         <div className="profile-wrap">
       <Link href="/" className="back-btn">
         ← Back to Home
@@ -34,56 +34,56 @@ export default function AboutPage() {
 
       <div className="section-grid">
         <div className="data-section">
-          <div className="data-section-title">The Problem</div>
+          <h2 className="data-section-title">The Problem</h2>
           <div className="highlights-box">
             <div className="highlight-item">
-              <span className="highlight-icon">✗</span>
+              <span className="highlight-icon" aria-hidden="true">✗</span>
               <span className="highlight-text">School websites use inconsistent information architecture</span>
             </div>
             <div className="highlight-item">
-              <span className="highlight-icon">✗</span>
+              <span className="highlight-icon" aria-hidden="true">✗</span>
               <span className="highlight-text">Tuition, requirements, and deadlines are buried 5+ clicks deep</span>
             </div>
             <div className="highlight-item">
-              <span className="highlight-icon">✗</span>
+              <span className="highlight-icon" aria-hidden="true">✗</span>
               <span className="highlight-text">No way to compare programs side by side</span>
             </div>
             <div className="highlight-item">
-              <span className="highlight-icon">✗</span>
+              <span className="highlight-icon" aria-hidden="true">✗</span>
               <span className="highlight-text">Working professionals waste hours navigating terrible UX</span>
             </div>
           </div>
         </div>
 
         <div className="data-section">
-          <div className="data-section-title">Our Solution</div>
+          <h2 className="data-section-title">Our Solution</h2>
           <div className="highlights-box">
             <div className="highlight-item">
-              <span className="highlight-icon">✓</span>
+              <span className="highlight-icon" aria-hidden="true">✓</span>
               <span className="highlight-text">
                 <strong>Standardized Data:</strong> Every program uses identical fields
               </span>
             </div>
             <div className="highlight-item">
-              <span className="highlight-icon">✓</span>
+              <span className="highlight-icon" aria-hidden="true">✓</span>
               <span className="highlight-text">
                 <strong>Verified Freshness:</strong> Every field shows when it was last verified
               </span>
             </div>
             <div className="highlight-item">
-              <span className="highlight-icon">✓</span>
+              <span className="highlight-icon" aria-hidden="true">✓</span>
               <span className="highlight-text">
                 <strong>Side-by-Side Comparison:</strong> Compare programs instantly
               </span>
             </div>
             <div className="highlight-item">
-              <span className="highlight-icon">✓</span>
+              <span className="highlight-icon" aria-hidden="true">✓</span>
               <span className="highlight-text">
                 <strong>Direct Contacts:</strong> Access to program advisors
               </span>
             </div>
             <div className="highlight-item">
-              <span className="highlight-icon">✓</span>
+              <span className="highlight-icon" aria-hidden="true">✓</span>
               <span className="highlight-text">
                 <strong>Community Driven:</strong> User flagging and discussion boards (coming soon)
               </span>

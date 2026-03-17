@@ -1,16 +1,18 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
 import { createClient } from '@/lib/supabase/client'
 
-export default function ComparePage() {
+function CompareContent() {
   const searchParams = useSearchParams()
+  const router = useRouter()
   const programIds = searchParams.get('programs')?.split(',') || []
   const [programs, setPrograms] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
 
   useEffect(() => {
     async function fetchPrograms() {
@@ -31,7 +33,9 @@ export default function ComparePage() {
         `)
         .in('id', programIds)
 
-      if (!error && data) {
+      if (error) {
+        setFetchError('Failed to load programs. Please try again.')
+      } else if (data) {
         setPrograms(data)
       }
       setLoading(false)
@@ -40,14 +44,45 @@ export default function ComparePage() {
     fetchPrograms()
   }, [programIds.join(',')])
 
+  const removeProgram = (programId: string) => {
+    const updated = programs.filter(p => p.id !== programId)
+    setPrograms(updated)
+    if (updated.length === 0) {
+      router.push('/programs')
+    } else {
+      router.replace(`/compare?programs=${updated.map(p => p.id).join(',')}`)
+    }
+  }
+
   if (loading) {
     return (
       <>
         <Navigation />
-        <main>
+        <main id="main-content">
           <div className="empty">
             <div className="empty-icon">⏳</div>
             <div className="empty-t">Loading programs...</div>
+          </div>
+        </main>
+      </>
+    )
+  }
+
+  if (fetchError) {
+    return (
+      <>
+        <Navigation />
+        <main id="main-content">
+          <div className="compare-wrap">
+            <Link href="/programs" className="back-btn">← Back to Programs</Link>
+            <div className="empty">
+              <div className="empty-icon">⚠️</div>
+              <div className="empty-t">Something went wrong</div>
+              <div className="empty-s">{fetchError}</div>
+              <Link href="/programs" className="btn-primary" style={{marginTop: '1.5rem', display: 'inline-block'}}>
+                Browse Programs
+              </Link>
+            </div>
           </div>
         </main>
       </>
@@ -58,7 +93,7 @@ export default function ComparePage() {
     return (
       <>
         <Navigation />
-        <main>
+        <main id="main-content">
           <div className="compare-wrap">
             <Link href="/programs" className="back-btn">
               ← Back to Programs
@@ -81,7 +116,7 @@ export default function ComparePage() {
   return (
     <>
       <Navigation />
-      <main>
+      <main id="main-content">
         <div className="compare-wrap">
       <Link href="/programs" className="back-btn" aria-label="Back to Programs">
         ← Back to Programs
@@ -93,7 +128,8 @@ export default function ComparePage() {
       </div>
 
       <div className="cmp-scroll">
-        <table className="cmp-table" role="table" aria-label="Program comparison table">
+        <table className="cmp-table">
+          <caption className="sr-only">Program comparison — {programs.length} program{programs.length > 1 ? 's' : ''} side by side</caption>
           <thead>
             <tr>
               <th scope="col">Criteria</th>
@@ -110,6 +146,7 @@ export default function ComparePage() {
                   <button
                     className="cmp-rm"
                     aria-label={`Remove ${program.name} from comparison`}
+                    onClick={() => removeProgram(program.id)}
                   >
                     Remove
                   </button>
@@ -408,5 +445,23 @@ export default function ComparePage() {
         </div>
       </main>
     </>
+  )
+}
+
+export default function ComparePage() {
+  return (
+    <Suspense fallback={
+      <>
+        <Navigation />
+        <main id="main-content">
+          <div className="empty">
+            <div className="empty-icon">⏳</div>
+            <div className="empty-t">Loading comparison...</div>
+          </div>
+        </main>
+      </>
+    }>
+      <CompareContent />
+    </Suspense>
   )
 }

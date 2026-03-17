@@ -70,6 +70,11 @@ export async function importIPEDSUniversities() {
         console.log(`  ✓ School exists: ${institution.name}`)
       }
 
+      if (!school) {
+        console.error(`  ❌ School is null after insert, skipping: ${institution.name}`)
+        continue
+      }
+
       // 2. Get programs for this institution
       const institutionPrograms = programsData.filter(p => p.unitId === institution.unitId)
       const institutionTuition = tuitionData.find(t => t.unitId === institution.unitId)

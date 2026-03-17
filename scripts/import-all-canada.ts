@@ -88,6 +88,11 @@ async function main() {
         }
       }
 
+      if (!school) {
+        errors++
+        continue
+      }
+
       // Import programs
       for (const program of universityPrograms) {
         const levelId = levelMap.get(program.level)

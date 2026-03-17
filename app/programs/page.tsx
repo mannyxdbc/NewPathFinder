@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
 import { createClient } from '@/lib/supabase/client'
 
-export default function ProgramsPage() {
+function ProgramsContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const initialQuery = searchParams.get('q') || ''
@@ -14,11 +14,13 @@ export default function ProgramsPage() {
   const [programs, setPrograms] = useState<any[]>([])
   const [filtered, setFiltered] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
   const [compareList, setCompareList] = useState<string[]>([])
 
   // Filters
   const [query, setQuery] = useState(initialQuery)
   const [country, setCountry] = useState('All Countries')
+  const [school, setSchool] = useState('All Schools')
   const [degreeType, setDegreeType] = useState('All Degrees')
   const [format, setFormat] = useState('All Formats')
 
@@ -70,6 +72,7 @@ export default function ProgramsPage() {
 
       if (error) {
         console.error('Error fetching programs:', error)
+        setFetchError('Failed to load programs. Please refresh the page.')
       }
       if (data && data.length > 0) {
         setPrograms(data)
@@ -81,17 +84,69 @@ export default function ProgramsPage() {
     fetchPrograms()
   }, [])
 
+  // Fuzzy search helper - matches abbreviations and partial words
+  const fuzzyMatch = (text: string, searchTerm: string): boolean => {
+    if (!text || !searchTerm) return false
+    const lowerText = text.toLowerCase()
+    const lowerSearch = searchTerm.toLowerCase()
+
+    // 1. Exact substring match (most common case)
+    if (lowerText.includes(lowerSearch)) return true
+
+    // 2. Abbreviation matching (e.g., "UBC" matches "University of British Columbia")
+    // Filter out common connecting words when creating abbreviations
+    const stopWords = ['of', 'the', 'and', 'for', 'in', 'at', 'to']
+    const words = lowerText.split(/\s+/).filter(w => !stopWords.includes(w))
+    const initials = words.map(w => w[0]).join('')
+
+    if (initials === lowerSearch) return true // Exact initials match
+    if (initials.includes(lowerSearch)) return true // Partial initials match
+
+    // 3. Word prefix matching (e.g., "psych" matches "Psychology")
+    const startsWithSearch = words.some(w => w.startsWith(lowerSearch))
+    if (startsWithSearch) return true
+
+    return false
+  }
+
   useEffect(() => {
     let result = programs
     if (query) {
-      result = result.filter(p =>
-        p.name?.toLowerCase().includes(query.toLowerCase()) ||
-        p.schools?.name?.toLowerCase().includes(query.toLowerCase()) ||
-        p.degree_type?.toLowerCase().includes(query.toLowerCase())
-      )
+      // Split query into terms for combo search (e.g., "SFU psychology")
+      const searchTerms = query.trim().split(/\s+/)
+
+      if (searchTerms.length > 1) {
+        // Multi-term search: ALL terms must match somewhere in the program
+        result = result.filter(p => {
+          const programText = [
+            p.name,
+            p.schools?.name,
+            p.degree_type,
+            p.schools?.city,
+            p.schools?.state_province,
+            p.schools?.country
+          ].filter(Boolean).join(' ')
+
+          // Each search term must match somewhere in the combined text
+          return searchTerms.every(term =>
+            fuzzyMatch(programText, term)
+          )
+        })
+      } else {
+        // Single-term search: match any field
+        result = result.filter(p =>
+          fuzzyMatch(p.name, query) ||
+          fuzzyMatch(p.schools?.name, query) ||
+          fuzzyMatch(p.degree_type, query) ||
+          fuzzyMatch(p.schools?.city, query)
+        )
+      }
     }
     if (country !== 'All Countries') {
       result = result.filter(p => p.schools?.country === country)
+    }
+    if (school !== 'All Schools') {
+      result = result.filter(p => p.schools?.name === school)
     }
     if (degreeType !== 'All Degrees') {
       result = result.filter(p => p.degree_type === degreeType)
@@ -103,7 +158,14 @@ export default function ProgramsPage() {
     setFiltered(result)
     // Reset display count when filters change
     setDisplayCount(50)
-  }, [query, country, degreeType, format, programs])
+  }, [query, country, school, degreeType, format, programs])
+
+  // Reset school filter when country changes (cascading filter)
+  useEffect(() => {
+    if (country !== 'All Countries') {
+      setSchool('All Schools')
+    }
+  }, [country])
 
   // Infinite scroll handler
   useEffect(() => {
@@ -131,11 +193,28 @@ export default function ProgramsPage() {
     }
   }, [displayCount, filtered.length])
 
-  const uniqueCountries = ['All Countries', ...Array.from(new Set(programs.map(p => p.schools?.country).filter(Boolean)))]
+  // Get unique values for filters
+  const allCountries = Array.from(new Set(programs.map(p => p.schools?.country).filter(Boolean)))
+  // Sort with Canada first, then United States, then others alphabetically
+  const sortedCountries = allCountries.sort((a, b) => {
+    if (a === 'Canada') return -1
+    if (b === 'Canada') return 1
+    if (a === 'United States') return -1
+    if (b === 'United States') return 1
+    return a.localeCompare(b)
+  })
+  const uniqueCountries = ['All Countries', ...sortedCountries]
+
+  // Filter schools based on selected country (cascading filter)
+  const availableSchools = country === 'All Countries'
+    ? programs
+    : programs.filter(p => p.schools?.country === country)
+  const uniqueSchools = ['All Schools', ...Array.from(new Set(availableSchools.map(p => p.schools?.name).filter(Boolean))).sort()]
+
   const uniqueDegrees = ['All Degrees', ...Array.from(new Set(programs.map(p => p.degree_type).filter(Boolean)))]
   const uniqueFormats = ['All Formats', ...Array.from(new Set(programs.map(p => p.format).filter(Boolean)))]
 
-  const hasFilters = query || country !== 'All Countries' || degreeType !== 'All Degrees' || format !== 'All Formats'
+  const hasFilters = query || country !== 'All Countries' || school !== 'All Schools' || degreeType !== 'All Degrees' || format !== 'All Formats'
 
   const handleCompare = (programId: string) => {
     const newList = compareList.includes(programId)
@@ -152,49 +231,60 @@ export default function ProgramsPage() {
     <>
       <Navigation />
 
-      <main>
+      <main id="main-content">
         <div className="search-page">
           <div className="search-header">
-            <div className="search-title">Graduate Programs</div>
+            <h1 className="search-title">Graduate Programs</h1>
             <div className="search-sub">US & Canada · {filtered.length} of {programs.length} programs</div>
           </div>
-
-          <div className="searchbar">
-            <span className="searchbar-icon" aria-hidden="true">🔍</span>
-            <input
-              type="search"
-              placeholder="Search program, school, degree, city..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              autoFocus
-              aria-label="Search programs"
-            />
+          <div aria-live="polite" aria-atomic="true" className="sr-only">
+            {!loading && `${filtered.length} programs found`}
           </div>
 
-          <div className="filters-row">
-            <div className="filter-group">
-              <label htmlFor="filter-country" className="filter-lbl">Country</label>
-              <select id="filter-country" className="filter-sel" value={country} onChange={(e) => setCountry(e.target.value)}>
-                {uniqueCountries.map(c => <option key={c}>{c}</option>)}
-              </select>
+          {/* Sticky search section */}
+          <div style={{position: 'sticky', top: '0', zIndex: 100, background: 'var(--paper)', paddingTop: '1rem', paddingBottom: '1rem', borderBottom: '1px solid var(--rule)'}}>
+            <div className="searchbar">
+              <span className="searchbar-icon" aria-hidden="true">🔍</span>
+              <input
+                type="search"
+                placeholder="Search program, school, degree, city... (try 'UBC' or 'psychology')"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search programs"
+              />
             </div>
-            <div className="filter-group">
-              <label htmlFor="filter-degree" className="filter-lbl">Degree</label>
-              <select id="filter-degree" className="filter-sel" value={degreeType} onChange={(e) => setDegreeType(e.target.value)}>
-                {uniqueDegrees.map(d => <option key={d}>{d}</option>)}
-              </select>
+
+            <div className="filters-row">
+              <div className="filter-group">
+                <label htmlFor="filter-country" className="filter-lbl">Country</label>
+                <select id="filter-country" className="filter-sel" value={country} onChange={(e) => setCountry(e.target.value)}>
+                  {uniqueCountries.map(c => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="filter-school" className="filter-lbl">School</label>
+                <select id="filter-school" className="filter-sel" value={school} onChange={(e) => setSchool(e.target.value)}>
+                  {uniqueSchools.map(s => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="filter-degree" className="filter-lbl">Degree</label>
+                <select id="filter-degree" className="filter-sel" value={degreeType} onChange={(e) => setDegreeType(e.target.value)}>
+                  {uniqueDegrees.map(d => <option key={d}>{d}</option>)}
+                </select>
+              </div>
+              <div className="filter-group">
+                <label htmlFor="filter-format" className="filter-lbl">Format</label>
+                <select id="filter-format" className="filter-sel" value={format} onChange={(e) => setFormat(e.target.value)}>
+                  {uniqueFormats.map(f => <option key={f}>{f}</option>)}
+                </select>
+              </div>
+              {hasFilters && (
+                <button className="filter-clear" onClick={() => { setQuery(''); setCountry('All Countries'); setSchool('All Schools'); setDegreeType('All Degrees'); setFormat('All Formats'); }}>
+                  Clear ×
+                </button>
+              )}
             </div>
-            <div className="filter-group">
-              <label htmlFor="filter-format" className="filter-lbl">Format</label>
-              <select id="filter-format" className="filter-sel" value={format} onChange={(e) => setFormat(e.target.value)}>
-                {uniqueFormats.map(f => <option key={f}>{f}</option>)}
-              </select>
-            </div>
-            {hasFilters && (
-              <button className="filter-clear" onClick={() => { setQuery(''); setCountry('All Countries'); setDegreeType('All Degrees'); setFormat('All Formats'); }}>
-                Clear ×
-              </button>
-            )}
           </div>
 
           <div className="results-meta">
@@ -211,6 +301,15 @@ export default function ProgramsPage() {
               <div className="empty">
                 <div className="empty-icon">⏳</div>
                 <div className="empty-t">Loading programs...</div>
+              </div>
+            ) : fetchError ? (
+              <div className="empty">
+                <div className="empty-icon">⚠️</div>
+                <div className="empty-t">Something went wrong</div>
+                <div className="empty-s">{fetchError}</div>
+                <button className="btn-primary" style={{marginTop: '1.5rem'}} onClick={() => window.location.reload()}>
+                  Retry
+                </button>
               </div>
             ) : filtered.length === 0 ? (
               <div className="empty">
@@ -232,17 +331,18 @@ export default function ProgramsPage() {
                     <li
                       key={program.id}
                       className={`pcard ${isCompared ? 'in-compare' : ''}`}
-                      onClick={() => router.push(`/programs/${program.slug}`)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={e => (e.key === "Enter" || e.key === " ") && router.push(`/programs/${program.slug}`)}
-                      aria-label={`View ${program.name} at ${program.schools?.name}`}
                     >
+                      <Link
+                        href={`/programs/${program.slug}`}
+                        className="pcard-overlay-link"
+                        aria-label={`View ${program.name} at ${program.schools?.name}`}
+                        tabIndex={0}
+                      />
                       <div className="pcard-top">
-                        <div className="pcard-logo">{getSchoolInitials(program.schools?.name)}</div>
+                        <div className="pcard-logo" aria-hidden="true">{getSchoolInitials(program.schools?.name)}</div>
                         <div className="pcard-info">
                           <div className="pcard-school">
-                            {program.schools?.name} · {program.schools?.city}, {program.schools?.state_province} {program.schools?.country === 'Canada' ? '🇨🇦' : ''}
+                            {program.schools?.name} · {program.schools?.city}, {program.schools?.state_province} {['Canada', 'CA'].includes(program.schools?.country) ? '🇨🇦' : ''}
                           </div>
                           <div className="pcard-name">{program.name}</div>
                         </div>
@@ -364,5 +464,23 @@ export default function ProgramsPage() {
         </div>
       </main>
     </>
+  )
+}
+
+export default function ProgramsPage() {
+  return (
+    <Suspense fallback={
+      <>
+        <Navigation />
+        <main>
+          <div className="empty">
+            <div className="empty-icon">⏳</div>
+            <div className="empty-t">Loading programs...</div>
+          </div>
+        </main>
+      </>
+    }>
+      <ProgramsContent />
+    </Suspense>
   )
 }
