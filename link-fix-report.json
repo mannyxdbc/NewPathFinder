@@ -1,0 +1,122 @@
+[
+  {
+    "id": "3945c011-1f2d-4dbf-9545-ce5c3c759442",
+    "url": "https://www.sgs.utoronto.ca/programs/computer-science/",
+    "program": "University of Toronto - Computer Science"
+  },
+  {
+    "id": "d1254fcc-6a28-4e59-8b90-8a0f2e1048c5",
+    "url": "https://www.sgs.utoronto.ca/programs/master-of-business-administration/",
+    "program": "University of Toronto - Master of Business Administration"
+  },
+  {
+    "id": "4f5b275c-32be-4eae-8669-fa76a05a7d7b",
+    "url": "https://schulich.yorku.ca/programs/mba/",
+    "program": "York University - Business Administration"
+  },
+  {
+    "id": "b30ab80e-64bb-4738-ad12-7f6bdfdf8c23",
+    "url": "https://schulich.yorku.ca/programs/mba/",
+    "program": "York University - Computer Science"
+  },
+  {
+    "id": "6fb0bfa4-5163-4906-8710-09cdcaa9e6c2",
+    "url": "https://schulich.yorku.ca/programs/mba/",
+    "program": "York University - Nursing"
+  },
+  {
+    "id": "f5ef21ec-0b66-4db1-a058-d7ba2e36961e",
+    "url": "https://schulich.yorku.ca/programs/mba/",
+    "program": "York University - Master of Business Administration"
+  },
+  {
+    "id": "a1e2946d-1ab8-4008-806d-02e82982dc98",
+    "url": "https://schulich.yorku.ca/programs/mba/",
+    "program": "York University - Master of Finance"
+  },
+  {
+    "id": "f85c9051-7243-452b-b1d9-72da8e834418",
+    "url": "https://grad.uwo.ca/programs/program.cfm?id=engineering",
+    "program": "Western University - Engineering"
+  },
+  {
+    "id": "71fcd44b-6f02-454c-b0a2-103d9efc592a",
+    "url": "https://grad.uwo.ca/programs/program.cfm?id=business_administration_(hba)",
+    "program": "Western University - Business Administration (HBA)"
+  },
+  {
+    "id": "5b2431e0-2c72-4038-80b0-0b9b2a03581e",
+    "url": "https://grad.uwo.ca/programs/program.cfm?id=health_sciences",
+    "program": "Western University - Health Sciences"
+  },
+  {
+    "id": "2001dabd-e51b-4604-807c-6a61dd4032ba",
+    "url": "https://grad.uwo.ca/programs/program.cfm?id=master_of_business_administration",
+    "program": "Western University - Master of Business Administration"
+  },
+  {
+    "id": "02439fbc-2598-4bc3-a297-c065f3984bc2",
+    "url": "https://grad.uwo.ca/programs/program.cfm?id=master_of_data_analytics",
+    "program": "Western University - Master of Data Analytics"
+  },
+  {
+    "id": "7aa22dce-452b-45d4-aa9e-56772ae5eb0b",
+    "url": "https://gs.mcmaster.ca/program/health-sciences/",
+    "program": "McMaster University - Health Sciences"
+  },
+  {
+    "id": "3fe3ab17-bed4-4db5-b7c9-68012d7f2f3f",
+    "url": "https://gs.mcmaster.ca/program/engineering/",
+    "program": "McMaster University - Engineering"
+  },
+  {
+    "id": "0122af21-fcaf-4e5c-894d-ddb6b3a82f55",
+    "url": "https://gs.mcmaster.ca/program/business/",
+    "program": "McMaster University - Business"
+  },
+  {
+    "id": "4f592b43-a2f1-4b10-9779-e19e0bebc217",
+    "url": "https://gs.mcmaster.ca/program/master-of-engineering/",
+    "program": "McMaster University - Master of Engineering"
+  },
+  {
+    "id": "ad0dbfb4-075f-4a86-9f30-6da17ac679c9",
+    "url": "https://gs.mcmaster.ca/program/mba/",
+    "program": "McMaster University - MBA"
+  },
+  {
+    "id": "703ffbe2-7b60-4cd8-a330-7a615ff82f2e",
+    "url": "https://beedie.sfu.ca/programs/engineering-science",
+    "program": "Simon Fraser University - Engineering Science"
+  },
+  {
+    "id": "8a37c2f8-7ded-4d3d-8630-92112a7bdb3c",
+    "url": "https://beedie.sfu.ca/programs/mba",
+    "program": "Simon Fraser University - MBA"
+  },
+  {
+    "id": "b7fd195a-47a5-44c1-8ddd-f63dcfde4291",
+    "url": "https://www.mcgill.ca/desautels/programs/mba",
+    "program": "McGill University - Computer Science"
+  },
+  {
+    "id": "9dcf7c27-62b9-40df-b226-003a1215762e",
+    "url": "https://www.mcgill.ca/desautels/programs/mba",
+    "program": "McGill University - Engineering"
+  },
+  {
+    "id": "ef1ff9d7-e48e-4135-b7e6-f8138bb0931f",
+    "url": "https://www.mcgill.ca/desautels/programs/mba",
+    "program": "McGill University - Commerce"
+  },
+  {
+    "id": "5456f64d-c3ef-4692-a806-9fd0116c50d0",
+    "url": "https://www.mcgill.ca/desautels/programs/mba",
+    "program": "McGill University - Master of Business Administration"
+  },
+  {
+    "id": "ce2065e5-a9ce-4512-9c8c-92720ee32759",
+    "url": "https://www.mcgill.ca/desautels/programs/mba",
+    "program": "McGill University - Master of Management"
+  }
+]

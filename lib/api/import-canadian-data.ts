@@ -1,5 +1,6 @@
 import { StatCanFetcher } from './statcan-fetcher'
 import { createClient } from '@supabase/supabase-js'
+import { programSlug, schoolSlug } from '../utils/slugify'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -26,6 +27,7 @@ export async function importCanadianUniversities() {
   const levelMap = new Map(levels.map(l => [l.name, l.id]))
 
   let totalImported = 0
+  let totalErrors = 0
 
   for (const university of universities) {
     console.log(`\n📚 Processing: ${university.name}`)
@@ -42,17 +44,18 @@ export async function importCanadianUniversities() {
         .from('schools')
         .insert({
           name: university.name,
-          slug: university.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          slug: schoolSlug(university.name),
           city: university.city,
           state_province: university.province,
           country: 'Canada',
-          website: `https://${university.name.toLowerCase().replace(/\s+/g, '')}.ca`
+          website: null // Set via scripts/set-school-websites.ts after import
         })
         .select()
         .single()
 
       if (error) {
         console.error(`  ❌ Error creating school:`, error.message)
+        totalErrors++
         continue
       }
 
@@ -120,7 +123,7 @@ export async function importCanadianUniversities() {
             school_id: school.id,
             level_id: levelId,
             name: program.name,
-            slug: program.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            slug: programSlug(program.name, program.degreeType),
             description: `${program.name} program at ${university.name}, specializing in ${program.field}.`,
             degree_type: program.degreeType,
             format: 'full-time',
@@ -134,6 +137,7 @@ export async function importCanadianUniversities() {
 
         if (programError) {
           console.error(`    ❌ Error creating program: ${programError.message}`)
+          totalErrors++
           continue
         }
 
@@ -148,13 +152,18 @@ export async function importCanadianUniversities() {
           })
         }
 
-        // Add basic admission requirements
+        // Add admission requirements differentiated by program type
         if (newProgram) {
+          const isMBA = ['MBA', 'EMBA'].includes(degreeType)
+          const isGrad = programLevel === 'graduate'
           await supabase.from('admission_requirements').insert({
             program_id: newProgram.id,
-            gpa_minimum: 3.0,
-            lor_count: 2,
-            sop_required: true
+            gpa_minimum: isGrad ? 3.0 : null,
+            gmat_gre_required: isMBA ? 'required' : (isGrad ? 'optional' : null),
+            lor_count: isGrad ? 2 : null,
+            sop_required: isGrad,
+            english_test_required: 'waived_for_native_speakers',
+            ...(isMBA ? { work_exp_years_min: 2, work_exp_years_avg: 3 } : {}),
           })
         }
 
@@ -163,9 +172,14 @@ export async function importCanadianUniversities() {
 
       } catch (error: any) {
         console.error(`    ❌ Error importing program:`, error.message)
+        totalErrors++
       }
     }
   }
 
   console.log(`\n✅ Import complete! Imported ${totalImported} programs from ${universities.length} universities`)
+  if (totalErrors > 0) {
+    console.error(`⚠️  ${totalErrors} error(s) occurred during import`)
+    process.exit(1)
+  }
 }

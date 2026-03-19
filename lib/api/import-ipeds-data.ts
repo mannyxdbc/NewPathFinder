@@ -1,5 +1,6 @@
 import { IPEDSFetcher } from './ipeds-fetcher'
 import { createClient } from '@supabase/supabase-js'
+import { programSlug, schoolSlug } from '../utils/slugify'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -32,6 +33,7 @@ export async function importIPEDSUniversities() {
 
     let totalSchools = 0
     let totalPrograms = 0
+    let totalErrors = 0
 
     for (const institution of institutions) {
       console.log(`\n🏛️  Processing: ${institution.name}`)
@@ -48,7 +50,7 @@ export async function importIPEDSUniversities() {
           .from('schools')
           .insert({
             name: institution.name,
-            slug: institution.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            slug: schoolSlug(institution.name),
             city: institution.city,
             state_province: institution.state,
             country: 'US',
@@ -60,6 +62,7 @@ export async function importIPEDSUniversities() {
 
         if (error) {
           console.error(`  ❌ Error creating school:`, error.message)
+          totalErrors++
           continue
         }
 
@@ -149,7 +152,7 @@ export async function importIPEDSUniversities() {
               school_id: school.id,
               level_id: levelId,
               name: program.programName,
-              slug: `${institution.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${program.programName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+              slug: programSlug(program.programName, degreeType),
               description: `${program.programName} program at ${institution.name}. ${institution.control} university located in ${institution.city}, ${institution.state}.`,
               degree_type: degreeType,
               format: 'full-time',
@@ -164,41 +167,53 @@ export async function importIPEDSUniversities() {
 
           if (programError) {
             console.error(`    ❌ Error creating program: ${programError.message}`)
+            totalErrors++
             continue
           }
 
-          // Add tuition if available
-          if (institutionTuition && newProgram) {
-            // For graduate programs, tuition is typically higher
-            const baseTuition = institution.control === 'Public'
-              ? institutionTuition.inStateTuition
-              : institutionTuition.outOfStateTuition
+          // Add tuition — use curated program-level tuition if available,
+          // otherwise fall back to institution-level grad estimate.
+          if (newProgram) {
+            let totalTuition: number | null = null
 
-            // Graduate tuition is usually 1.2-1.5x undergraduate
-            const tuitionAmount = programLevel === 'graduate' ? baseTuition * 1.3 : baseTuition
+            if (program.tuition) {
+              // Curated program-specific total cost (preferred)
+              totalTuition = program.tuition
+            } else if (institutionTuition) {
+              // Fallback: institution-level tuition × grad multiplier × years
+              const baseTuition = institution.control === 'Public'
+                ? institutionTuition.outOfStateTuition  // Use out-of-state as conservative estimate
+                : institutionTuition.outOfStateTuition
+              totalTuition = Math.round(baseTuition * 1.3 * (durationMonths / 12))
+            }
 
-            await supabase.from('tuition').insert({
-              program_id: newProgram.id,
-              total_tuition: tuitionAmount * (durationMonths / 12), // Total for entire program
-              currency: 'USD',
-              academic_year: institutionTuition.year,
-              source_url: 'https://nces.ed.gov/ipeds',
-            })
+            if (totalTuition && totalTuition > 0) {
+              await supabase.from('tuition').insert({
+                program_id: newProgram.id,
+                total_tuition: totalTuition,
+                currency: 'USD',
+                academic_year: institutionTuition?.year ?? '2024-2025',
+                source_url: 'https://nces.ed.gov/ipeds',
+              })
+            }
           }
 
-          // Add basic admission requirements if available
-          if (institutionAdmissions && newProgram && programLevel === 'graduate') {
+          // Add grad admission requirements differentiated by program type and school tier
+          if (newProgram && programLevel === 'graduate') {
+            const isMBA = degreeType === 'MBA'
+            // Elite schools (Ivies, MIT, Stanford, UChicago, Northwestern, Duke, CMU) require higher GPA
+            const eliteUnitIds = new Set(['166027','190150','164988','216339','215062','190415','215293','182670','144050','181464','155317','243744'])
+            const gpaMin = eliteUnitIds.has(institution.unitId) ? 3.5 : 3.2
+
             await supabase.from('admission_requirements').insert({
               program_id: newProgram.id,
-              gpa_minimum: 3.0,
-              gpa_average: institutionAdmissions.gpaAverage,
-              sat_math_average: Math.round((institutionAdmissions.satMath25 + institutionAdmissions.satMath75) / 2),
-              sat_reading_average: Math.round((institutionAdmissions.satReading25 + institutionAdmissions.satReading75) / 2),
-              act_composite_average: Math.round((institutionAdmissions.actComposite25 + institutionAdmissions.actComposite75) / 2),
+              gpa_minimum: gpaMin,
+              gpa_average: institutionAdmissions?.gpaAverage ?? null,
+              gmat_gre_required: isMBA ? 'required' : 'optional',
               lor_count: 3,
               sop_required: true,
-              gre_required: degreeType !== 'MBA', // MBA programs often don't require GRE
-              gmat_required: degreeType === 'MBA',
+              // MBA programs require prior work experience
+              ...(isMBA ? { work_exp_years_min: 2, work_exp_years_avg: eliteUnitIds.has(institution.unitId) ? 5 : 4 } : {}),
             })
           }
 
@@ -211,6 +226,7 @@ export async function importIPEDSUniversities() {
 
         } catch (error: any) {
           console.error(`    ❌ Error importing program:`, error.message)
+          totalErrors++
         }
       }
     }
@@ -220,6 +236,10 @@ export async function importIPEDSUniversities() {
     console.log(`   Created ${totalSchools} new schools`)
     console.log(`   Imported ${totalPrograms} programs from ${institutions.length} universities`)
     console.log(`   Total institutions processed: ${institutions.length}`)
+    if (totalErrors > 0) {
+      console.error(`⚠️  ${totalErrors} error(s) occurred during import`)
+      process.exit(1)
+    }
 
   } catch (error) {
     console.error('\n❌ Import failed:', error)

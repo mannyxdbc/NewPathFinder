@@ -124,7 +124,7 @@ async function setSchoolWebsites(dryRun: boolean = true) {
   // Get all schools
   const { data: schools, error: schoolsError } = await supabase
     .from('schools')
-    .select('id, name')
+    .select('id, name, website')
 
   if (schoolsError || !schools) {
     console.error('❌ Error fetching schools:', schoolsError)
@@ -133,12 +133,11 @@ async function setSchoolWebsites(dryRun: boolean = true) {
 
   console.log(`✅ Found ${schools.length} schools\n`)
 
-  // Count programs per school
   const updates: Array<{
     schoolId: string
     schoolName: string
     websiteUrl: string
-    programCount: number
+    currentWebsite: string | null
   }> = []
 
   for (const school of schools) {
@@ -149,63 +148,52 @@ async function setSchoolWebsites(dryRun: boolean = true) {
       continue
     }
 
-    // Count programs for this school
-    const { count } = await supabase
-      .from('programs')
-      .select('id', { count: 'exact', head: true })
-      .eq('school_id', school.id)
-
-    if (count && count > 0) {
-      updates.push({
-        schoolId: school.id,
-        schoolName: school.name,
-        websiteUrl,
-        programCount: count
-      })
-    }
+    updates.push({
+      schoolId: school.id,
+      schoolName: school.name,
+      websiteUrl,
+      currentWebsite: (school as any).website ?? null,
+    })
   }
 
-  console.log(`\n📊 Found ${updates.length} schools with programs\n`)
+  console.log(`\n📊 Found ${updates.length} schools to update\n`)
   console.log('Preview of updates:\n')
 
   updates.slice(0, 10).forEach((update, i) => {
+    const changed = update.currentWebsite !== update.websiteUrl ? ' (CHANGE)' : ' (same)'
     console.log(`${i + 1}. ${update.schoolName}`)
-    console.log(`   URL: ${update.websiteUrl}`)
-    console.log(`   Programs: ${update.programCount}\n`)
+    console.log(`   Current: ${update.currentWebsite ?? 'null'}`)
+    console.log(`   New:     ${update.websiteUrl}${changed}\n`)
   })
 
   if (updates.length > 10) {
     console.log(`   ... and ${updates.length - 10} more schools\n`)
   }
 
-  const totalPrograms = updates.reduce((sum, u) => sum + u.programCount, 0)
-  console.log(`📦 Total programs to update: ${totalPrograms}\n`)
-
   if (dryRun) {
     console.log('🧪 DRY RUN COMPLETE - No changes made')
-    console.log(`Would update ${totalPrograms} programs across ${updates.length} schools`)
+    console.log(`Would update schools.website for ${updates.length} schools`)
     return
   }
 
-  // Apply updates
-  console.log('💾 Applying updates...\n')
+  // Apply updates to schools.website
+  console.log('💾 Applying updates to schools.website...\n')
 
   let updated = 0
   let failed = 0
 
   for (const update of updates) {
-    const { error: updateError, count } = await supabase
-      .from('programs')
-      .update({ admissions_url: update.websiteUrl })
-      .eq('school_id', update.schoolId)
-      .select('id')
+    const { error: updateError } = await supabase
+      .from('schools')
+      .update({ website: update.websiteUrl })
+      .eq('id', update.schoolId)
 
     if (updateError) {
       console.error(`❌ Failed: ${update.schoolName}`)
       console.error(`   Error: ${updateError.message}`)
       failed++
     } else {
-      updated += count || 0
+      updated++
       process.stdout.write('.')
     }
   }
@@ -213,9 +201,8 @@ async function setSchoolWebsites(dryRun: boolean = true) {
   console.log('\n\n' + '='.repeat(60))
   console.log('📊 UPDATE RESULTS')
   console.log('='.repeat(60))
-  console.log(`✅ Programs updated: ${updated}`)
+  console.log(`✅ Schools updated: ${updated}`)
   console.log(`❌ Schools failed: ${failed}`)
-  console.log(`🏫 Schools updated: ${updates.length - failed}`)
   console.log('='.repeat(60) + '\n')
 }
 

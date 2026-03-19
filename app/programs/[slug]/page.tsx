@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
 import { notFound } from 'next/navigation'
+import { getFreshnessStatus } from '@/lib/utils/freshness'
 
 interface ProgramDetailPageProps {
   params: Promise<{
@@ -88,14 +89,19 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
             ← Back to Programs
           </Link>
 
-          <div className="verified-banner">
-            <span className="verified-icon" aria-hidden="true">✓</span>
-            <span className="verified-text">Verified Program</span>
-            <span className="freshness-pill" style={{background: '#16653415', color: '#166534', border: '1px solid #16653430'}}>
-              <span className="dot" style={{background: '#166534'}} />
-              Fresh
-            </span>
-          </div>
+          {(() => {
+            const freshness = getFreshnessStatus(program.last_verified_at)
+            return (
+              <div className="verified-banner">
+                <span className="verified-icon" aria-hidden="true">✓</span>
+                <span className="verified-text">Verified Program</span>
+                <span className="freshness-pill" style={{background: freshness.bg, color: freshness.color, border: `1px solid ${freshness.border}`}}>
+                  <span className="dot" style={{background: freshness.dot}} />
+                  {freshness.label}
+                </span>
+              </div>
+            )
+          })()}
 
           <div className="profile-hdr">
             <div className="profile-logo">

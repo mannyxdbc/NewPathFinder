@@ -23,10 +23,10 @@ export default async function Home() {
           <div className="hero-bg" aria-hidden="true" />
           <div className="hero-content">
             <div className="hero-tag">
-              <span>●</span> Graduate Program Research — US & Canada
+              CA & US
             </div>
             <h1 className="hero-h1">
-              Research grad programs<br />
+              Research university programs<br />
               without the <em>noise.</em>
             </h1>
             <p className="hero-sub">
@@ -43,7 +43,7 @@ export default async function Home() {
               </div>
               <div className="hero-stat">
                 <div className="hero-stat-n">3</div>
-                <div className="hero-stat-l">Programs compared at once</div>
+                <div className="hero-stat-l">Programs compared</div>
               </div>
               <div className="hero-stat">
                 <div className="hero-stat-n">US+CA</div>

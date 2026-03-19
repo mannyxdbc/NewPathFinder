@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
 import { createClient } from '@/lib/supabase/client'
+import { getFreshnessStatus } from '@/lib/utils/freshness'
 
 function CompareContent() {
   const searchParams = useSearchParams()
@@ -402,14 +403,17 @@ function CompareContent() {
 
             <tr>
               <td>Freshness</td>
-              {programs.map((program) => (
-                <td key={program.id}>
-                  <span className="freshness-pill" style={{background: '#16653415', color: '#166534', border: '1px solid #16653430'}}>
-                    <span className="dot" style={{background: '#166534'}} />
-                    Fresh
-                  </span>
-                </td>
-              ))}
+              {programs.map((program) => {
+                const f = getFreshnessStatus(program.last_verified_at)
+                return (
+                  <td key={program.id}>
+                    <span className="freshness-pill" style={{background: f.bg, color: f.color, border: `1px solid ${f.border}`}}>
+                      <span className="dot" style={{background: f.dot}} />
+                      {f.label}
+                    </span>
+                  </td>
+                )
+              })}
             </tr>
 
             <tr>

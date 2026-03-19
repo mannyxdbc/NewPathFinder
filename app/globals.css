@@ -145,9 +145,10 @@ body {
   color: var(--ink); line-height: 1;
 }
 .hero-stat-l {
-  font-family: var(--mono); font-size: 0.75rem; text-transform: uppercase;
+  font-family: var(--mono); font-size: 0.75rem; text-transform: lowercase;
   letter-spacing: 0.1em; color: var(--ink-4); margin-top: 4px;
 }
+.hero-stat-l::first-letter { text-transform: uppercase; }
 .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .btn-primary {
   display: inline-flex; align-items: center; gap: 7px;

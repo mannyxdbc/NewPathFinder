@@ -1,28 +1,15 @@
-import { StanfordScraper } from './stanford-scraper'
 import { ProgramData } from './base-scraper'
 import { createClient } from '@/lib/supabase/client'
+import { programSlug, schoolSlug } from '@/lib/utils/slugify'
 
 export async function runAllScrapers(): Promise<ProgramData[]> {
-  const allPrograms: ProgramData[] = []
-
-  const scrapers = [
-    new StanfordScraper(),
-    // Add more scrapers here as you build them
-  ]
-
-  for (const scraper of scrapers) {
-    try {
-      const programs = await scraper.scrapePrograms()
-      allPrograms.push(...programs)
-    } catch (error) {
-      console.error(`Scraper failed:`, error)
-    }
-  }
-
-  return allPrograms
+  // No active scrapers — add them here as they are built and validated
+  return []
 }
 
 export async function importProgramsToDatabase(programs: ProgramData[]) {
+  if (programs.length === 0) return
+
   const supabase = createClient()
 
   for (const program of programs) {
@@ -39,7 +26,7 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
           .from('schools')
           .insert({
             name: program.schoolName,
-            slug: program.schoolName.toLowerCase().replace(/\s+/g, '-'),
+            slug: schoolSlug(program.schoolName),
             country: 'US'
           })
           .select()
@@ -59,14 +46,28 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
 
       if (!level) continue
 
-      // 3. Create program
+      const slug = programSlug(program.programName, program.degreeType)
+
+      // 3. Skip if program already exists
+      const { data: existing } = await supabase
+        .from('programs')
+        .select('id')
+        .eq('slug', slug)
+        .single()
+
+      if (existing) {
+        console.log(`  • ${program.programName} (already exists)`)
+        continue
+      }
+
+      // 4. Create program
       const { data: newProgram } = await supabase
         .from('programs')
         .insert({
           school_id: school.id,
           level_id: level.id,
           name: program.programName,
-          slug: program.programName.toLowerCase().replace(/\s+/g, '-'),
+          slug,
           description: program.description,
           degree_type: program.degreeType,
           format: program.format,
@@ -80,7 +81,7 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
 
       if (!newProgram) continue
 
-      // 4. Add tuition if available
+      // 5. Add tuition if available
       if (program.tuition) {
         await supabase.from('tuition').insert({
           program_id: newProgram.id,
@@ -89,7 +90,7 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
         })
       }
 
-      // 5. Add admission requirements if available
+      // 6. Add admission requirements if available
       if (program.gpaMin || program.gmatAverage) {
         await supabase.from('admission_requirements').insert({
           program_id: newProgram.id,

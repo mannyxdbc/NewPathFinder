@@ -29,7 +29,9 @@
     "set:school-urls": "tsx scripts/set-school-websites.ts",
     "set:school-urls:apply": "tsx scripts/set-school-websites.ts --apply",
     "fix:slugs": "tsx scripts/fix-duplicate-slugs.ts",
-    "fix:slugs:apply": "tsx scripts/fix-duplicate-slugs.ts --apply"
+    "fix:slugs:apply": "tsx scripts/fix-duplicate-slugs.ts --apply",
+    "refresh:statcan": "tsx scripts/refresh-statcan-csvs.ts",
+    "refresh:statcan:force": "tsx scripts/refresh-statcan-csvs.ts --force"
   },
   "repository": {
     "type": "git",

@@ -30,15 +30,19 @@ export class OntarioUniversityScraper {
       // Scrape each university
       const uoftPrograms = await this.scrapeUofT()
       programs.push(...uoftPrograms)
+      await this.sleep(500)
 
       const waterlooPrograms = await this.scrapeWaterloo()
       programs.push(...waterlooPrograms)
+      await this.sleep(500)
 
       const westernPrograms = await this.scrapeWestern()
       programs.push(...westernPrograms)
+      await this.sleep(500)
 
       const queensPrograms = await this.scrapeQueens()
       programs.push(...queensPrograms)
+      await this.sleep(500)
 
       const mcmasterPrograms = await this.scrapeMcMaster()
       programs.push(...mcmasterPrograms)

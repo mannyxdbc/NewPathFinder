@@ -2,6 +2,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { StatCanCSVFetcher } from '../lib/api/statcan-csv-fetcher'
+import { programSlug, schoolSlug } from '../lib/utils/slugify'
 import dotenv from 'dotenv'
 
 // Load environment variables
@@ -52,11 +53,11 @@ async function main() {
             .from('schools')
             .insert({
               name: university.name,
-              slug: university.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+              slug: schoolSlug(university.name),
               city: university.city,
               state_province: university.province,
               country: 'CA',
-              website: `https://www.${university.name.toLowerCase().replace(/[^a-z]/g, '')}.ca`
+              website: null // Set via scripts/set-school-websites.ts after import
             })
             .select('id')
             .single()
@@ -96,7 +97,7 @@ async function main() {
             continue
           }
 
-          const slug = `${program.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${university.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+          const slug = programSlug(program.name, program.degreeType)
 
           // Check if program exists
           const { data: existingProgram } = await supabase
@@ -142,6 +143,22 @@ async function main() {
               academic_year: '2024-2025'
             })
           }
+
+          // Add admission requirements differentiated by program type
+          const isMBA = ['MBA', 'EMBA'].includes(program.degreeType)
+          const isPhD = program.degreeType === 'PhD'
+          await supabase.from('admission_requirements').insert({
+            program_id: newProgram.id,
+            gpa_minimum: isGraduate ? 3.0 : null,
+            gmat_gre_required: isMBA ? 'required' : (isGraduate ? 'optional' : null),
+            lor_count: isGraduate ? 2 : null,
+            sop_required: isGraduate ? true : false,
+            english_test_required: 'waived_for_native_speakers',
+            // MBA and professional programs require work experience
+            ...(isMBA ? { work_exp_years_min: 2, work_exp_years_avg: 3 } : {}),
+            // PhD programs typically require a master's or strong undergrad
+            ...(isPhD ? { lor_count: 3 } : {}),
+          })
 
           programsCreated++
         }

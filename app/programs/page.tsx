@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
 import { createClient } from '@/lib/supabase/client'
+import { getFreshnessStatus } from '@/lib/utils/freshness'
 
 function ProgramsContent() {
   const router = useRouter()
@@ -397,10 +398,15 @@ function ProgramsContent() {
                           {program.format && <span className="ptag">{program.format}</span>}
                           {program.schools?.country && <span className="ptag">{program.schools.country}</span>}
                         </div>
-                        <span className="freshness-pill" style={{background: '#16653415', color: '#166534', border: '1px solid #16653430'}}>
-                          <span className="dot" style={{background: '#166534'}} />
-                          Verified
-                        </span>
+                        {(() => {
+                          const f = getFreshnessStatus(program.last_verified_at)
+                          return (
+                            <span className="freshness-pill" style={{background: f.bg, color: f.color, border: `1px solid ${f.border}`}}>
+                              <span className="dot" style={{background: f.dot}} />
+                              {f.label}
+                            </span>
+                          )
+                        })()}
                       </div>
                     </li>
                   )
