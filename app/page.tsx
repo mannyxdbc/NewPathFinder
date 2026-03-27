@@ -41,51 +41,11 @@ export default async function Home() {
                 <div className="hero-stat-n">{schools}+</div>
                 <div className="hero-stat-l">Universities</div>
               </div>
-              <div className="hero-stat">
-                <div className="hero-stat-n">3</div>
-                <div className="hero-stat-l">Programs compared</div>
-              </div>
-              <div className="hero-stat">
-                <div className="hero-stat-n">US+CA</div>
-                <div className="hero-stat-l">Geography</div>
-              </div>
             </div>
             <div className="hero-actions">
               <Link href="/programs" className="btn-primary">
                 Browse Programs →
               </Link>
-              <a href="#how-it-works" className="btn-secondary">
-                See how it works
-              </a>
-            </div>
-          </div>
-        </div>
-
-        {/* How it Works Section */}
-        <div className="how-strip" id="how-it-works">
-          <div className="how-inner">
-            <div className="how-title">How ScholarPath Works</div>
-            <div className="how-steps">
-              <div className="how-step">
-                <div className="how-step-n">01</div>
-                <div className="how-step-t">Search & Filter</div>
-                <div className="how-step-d">Filter by degree, format, location, tuition, and GMAT requirement in seconds.</div>
-              </div>
-              <div className="how-step">
-                <div className="how-step-n">02</div>
-                <div className="how-step-t">Read Profiles</div>
-                <div className="how-step-d">Every program has the same standardised fields — no more hunting through school websites.</div>
-              </div>
-              <div className="how-step">
-                <div className="how-step-n">03</div>
-                <div className="how-step-t">Compare Side-by-Side</div>
-                <div className="how-step-d">Select up to 3 programs and compare every field in a structured table.</div>
-              </div>
-              <div className="how-step">
-                <div className="how-step-n">04</div>
-                <div className="how-step-t">Save & Decide</div>
-                <div className="how-step-d">Save programs to your list. Make informed decisions with comprehensive data.</div>
-              </div>
             </div>
           </div>
         </div>
