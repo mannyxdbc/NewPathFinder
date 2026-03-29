@@ -26,8 +26,11 @@ export class StanfordScraper extends BaseScraper {
         description: this.cleanText($('meta[name="description"]').attr('content') || 'Stanford GSB\'s MBA program develops leaders who can create positive impact.')
       })
 
-    } catch (error) {
-      console.error('Error scraping Stanford:', error)
+    } catch (error: any) {
+      console.error(`✗ Stanford scraping failed: ${error.message}`)
+      if (error.response?.status) {
+        console.error(`  HTTP ${error.response.status} from ${this.baseUrl}`)
+      }
     }
 
     return programs

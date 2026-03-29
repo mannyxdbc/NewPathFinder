@@ -2,6 +2,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { BCUniversityScraper } from '../lib/scrapers/bc-universities'
+import { getSchoolWebsite } from '../lib/utils/school-websites'
 import dotenv from 'dotenv'
 
 // Load environment variables
@@ -79,7 +80,7 @@ async function main() {
             city: city,
             state_province: 'BC',
             country: 'CA',
-            website: `https://www.${universityName.toLowerCase().replace(/[^a-z]/g, '')}.ca`
+            website: getSchoolWebsite(universityName)
           })
           .select()
           .single()

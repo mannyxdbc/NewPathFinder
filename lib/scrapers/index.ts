@@ -11,6 +11,9 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
   if (programs.length === 0) return
 
   const supabase = createClient()
+  let imported = 0
+  let skipped = 0
+  let failed = 0
 
   for (const program of programs) {
     try {
@@ -35,7 +38,11 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
         school = newSchool
       }
 
-      if (!school) continue
+      if (!school) {
+        console.error(`✗ Could not create/find school: ${program.schoolName}`)
+        failed++
+        continue
+      }
 
       // 2. Get program level (graduate)
       const { data: level } = await supabase
@@ -44,7 +51,11 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
         .eq('name', 'graduate')
         .single()
 
-      if (!level) continue
+      if (!level) {
+        console.error(`✗ Program level 'graduate' not found in database`)
+        failed++
+        continue
+      }
 
       const slug = programSlug(program.programName, program.degreeType)
 
@@ -56,7 +67,7 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
         .single()
 
       if (existing) {
-        console.log(`  • ${program.programName} (already exists)`)
+        skipped++
         continue
       }
 
@@ -79,7 +90,11 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
         .select()
         .single()
 
-      if (!newProgram) continue
+      if (!newProgram) {
+        console.error(`✗ Failed to insert program: ${program.programName}`)
+        failed++
+        continue
+      }
 
       // 5. Add tuition if available
       if (program.tuition) {
@@ -99,9 +114,16 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
         })
       }
 
-      console.log(`✓ Imported: ${program.programName}`)
-    } catch (error) {
-      console.error(`Failed to import ${program.programName}:`, error)
+      imported++
+    } catch (error: any) {
+      console.error(`✗ Failed to import ${program.programName}: ${error.message}`)
+      failed++
     }
   }
+
+  console.log(`\n📊 Import Summary:`)
+  console.log(`  ✓ Imported: ${imported}`)
+  console.log(`  • Skipped (existing): ${skipped}`)
+  console.log(`  ✗ Failed: ${failed}`)
+  console.log(`  Total processed: ${programs.length}`)
 }

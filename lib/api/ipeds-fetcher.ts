@@ -1,6 +1,4 @@
-import axios from 'axios'
-
-// IPEDS API endpoints
+// IPEDS data endpoints (for future real CSV download implementation)
 const IPEDS_BASE_URL = 'https://nces.ed.gov/ipeds'
 const IPEDS_DATA_URL = 'https://nces.ed.gov/ipeds/datacenter/data'
 
@@ -74,17 +72,10 @@ export class IPEDSFetcher {
   async fetchInstitutions(): Promise<IPEDSInstitution[]> {
     try {
       console.log('📊 Fetching IPEDS institution data...')
-
-      // IPEDS provides data via CSV downloads
-      // For a real implementation, you would:
-      // 1. Download the latest HD (Directory) file
-      // 2. Parse the CSV
-      // 3. Transform to our format
-
-      // For now, returning curated data for top universities
+      console.warn('⚠️  IPEDS: Using curated institution list (real CSV download not yet implemented)')
       return this.getTopUSUniversities()
-    } catch (error) {
-      console.error('Error fetching IPEDS institutions:', error)
+    } catch (error: any) {
+      console.error(`✗ IPEDS fetchInstitutions failed: ${error.message}`)
       return this.getTopUSUniversities()
     }
   }
@@ -95,13 +86,10 @@ export class IPEDSFetcher {
   async fetchTuitionData(unitIds: string[]): Promise<IPEDSTuition[]> {
     try {
       console.log('💰 Fetching IPEDS tuition data...')
-
-      // IPEDS tuition data comes from IC (Institutional Characteristics) survey
-      // Would download and parse CSV in production
-
+      console.warn('⚠️  IPEDS: Using curated tuition data (real CSV download not yet implemented)')
       return this.getSampleTuitionData()
-    } catch (error) {
-      console.error('Error fetching IPEDS tuition:', error)
+    } catch (error: any) {
+      console.error(`✗ IPEDS fetchTuitionData failed for unitIds [${unitIds.join(', ')}]: ${error.message}`)
       return []
     }
   }
@@ -112,13 +100,10 @@ export class IPEDSFetcher {
   async fetchCompletionsData(unitIds: string[]): Promise<IPEDSProgram[]> {
     try {
       console.log('🎓 Fetching IPEDS completions data...')
-
-      // IPEDS completions data comes from C (Completions) survey
-      // Shows what programs/degrees are offered
-
+      console.warn('⚠️  IPEDS: Using curated completions data (real CSV download not yet implemented)')
       return this.getSampleProgramData()
-    } catch (error) {
-      console.error('Error fetching IPEDS completions:', error)
+    } catch (error: any) {
+      console.error(`✗ IPEDS fetchCompletionsData failed for unitIds [${unitIds.join(', ')}]: ${error.message}`)
       return []
     }
   }
@@ -129,12 +114,10 @@ export class IPEDSFetcher {
   async fetchAdmissionsData(unitIds: string[]): Promise<IPEDSAdmissions[]> {
     try {
       console.log('📈 Fetching IPEDS admissions data...')
-
-      // IPEDS admissions data comes from ADM (Admissions) survey
-
+      console.warn('⚠️  IPEDS: Using curated admissions data (real CSV download not yet implemented)')
       return this.getSampleAdmissionsData()
-    } catch (error) {
-      console.error('Error fetching IPEDS admissions:', error)
+    } catch (error: any) {
+      console.error(`✗ IPEDS fetchAdmissionsData failed for unitIds [${unitIds.join(', ')}]: ${error.message}`)
       return []
     }
   }
@@ -143,16 +126,20 @@ export class IPEDSFetcher {
    * Get comprehensive data for an institution
    */
   async getInstitutionData(unitId: string) {
-    const [institution] = await this.fetchInstitutions()
+    const institutions = await this.fetchInstitutions()
+    const institution = institutions.find(i => i.unitId === unitId)
+    if (!institution) {
+      console.warn(`⚠️  IPEDS: No data found for unitId ${unitId}`)
+    }
     const tuition = await this.fetchTuitionData([unitId])
     const programs = await this.fetchCompletionsData([unitId])
     const admissions = await this.fetchAdmissionsData([unitId])
 
     return {
-      institution,
-      tuition: tuition[0],
-      programs,
-      admissions: admissions[0],
+      institution: institution ?? null,
+      tuition: tuition.find(t => t.unitId === unitId) ?? null,
+      programs: programs.filter(p => p.unitId === unitId),
+      admissions: admissions.find(a => a.unitId === unitId) ?? null,
     }
   }
 

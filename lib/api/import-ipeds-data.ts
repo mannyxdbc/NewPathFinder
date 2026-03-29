@@ -217,6 +217,18 @@ export async function importIPEDSUniversities() {
             })
           }
 
+          // Add admissions contact for this program
+          if (newProgram) {
+            const admissionsLabel = programLevel === 'graduate' ? 'Graduate Admissions' : 'Undergraduate Admissions'
+            const { error: advisorError } = await supabase.from('program_advisors').insert({
+              program_id: newProgram.id,
+              name: `${institution.name} ${admissionsLabel}`,
+              title: 'Admissions Office',
+              role_type: 'admissions_office',
+            })
+            if (advisorError) console.error(`    ⚠ Advisor insert failed: ${advisorError.message}`)
+          }
+
           const tuitionDisplay = institutionTuition
             ? `$${institutionTuition.inStateTuition?.toLocaleString()}/yr`
             : 'N/A'

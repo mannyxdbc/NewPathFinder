@@ -26,34 +26,33 @@ export class OntarioUniversityScraper {
 
     const programs: OntarioProgram[] = []
 
-    try {
-      // Scrape each university
-      const uoftPrograms = await this.scrapeUofT()
-      programs.push(...uoftPrograms)
+    const errors: { institution: string; error: string }[] = []
+
+    const scrapers: Array<{ name: string; fn: () => Promise<OntarioProgram[]> }> = [
+      { name: 'UofT', fn: () => this.scrapeUofT() },
+      { name: 'Waterloo', fn: () => this.scrapeWaterloo() },
+      { name: 'Western', fn: () => this.scrapeWestern() },
+      { name: "Queen's", fn: () => this.scrapeQueens() },
+      { name: 'McMaster', fn: () => this.scrapeMcMaster() },
+    ]
+
+    for (const scraper of scrapers) {
+      try {
+        const result = await scraper.fn()
+        programs.push(...result)
+      } catch (error: any) {
+        console.error(`❌ ${scraper.name} scraping failed: ${error.message}`)
+        errors.push({ institution: scraper.name, error: error.message })
+      }
       await this.sleep(500)
-
-      const waterlooPrograms = await this.scrapeWaterloo()
-      programs.push(...waterlooPrograms)
-      await this.sleep(500)
-
-      const westernPrograms = await this.scrapeWestern()
-      programs.push(...westernPrograms)
-      await this.sleep(500)
-
-      const queensPrograms = await this.scrapeQueens()
-      programs.push(...queensPrograms)
-      await this.sleep(500)
-
-      const mcmasterPrograms = await this.scrapeMcMaster()
-      programs.push(...mcmasterPrograms)
-
-      console.log(`\n✅ Total Ontario programs scraped: ${programs.length}`)
-      return programs
-
-    } catch (error: any) {
-      console.error('❌ Ontario scraping failed:', error.message)
-      throw error
     }
+
+    console.log(`\n✅ Total Ontario programs scraped: ${programs.length}`)
+    if (errors.length > 0) {
+      console.warn(`⚠️  ${errors.length} institution(s) had errors:`)
+      errors.forEach(e => console.warn(`  - ${e.institution}: ${e.error}`))
+    }
+    return programs
   }
 
   /**
@@ -309,7 +308,7 @@ export class OntarioUniversityScraper {
 
     if (upper.includes('PHD') || upper.includes('DOCTOR')) return 'PhD'
     if (upper.includes('MASTER OF SCIENCE') || upper.includes('MSC') || upper.includes('M.SC')) return 'MSc'
-    if (upper.includes('MASTER OF ARTS') || upper.includes('MA') && !upper.includes('MBA')) return 'MA'
+    if (upper.includes('MASTER OF ARTS') || (upper.includes('MA') && !upper.includes('MBA'))) return 'MA'
     if (upper.includes('MBA') || upper.includes('MASTER OF BUSINESS')) return 'MBA'
     if (upper.includes('MENG') || upper.includes('MASTER OF ENGINEERING')) return 'MEng'
     if (upper.includes('LLM') || upper.includes('MASTER OF LAW')) return 'LLM'

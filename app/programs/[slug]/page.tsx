@@ -60,7 +60,9 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
         name,
         title,
         email,
-        phone
+        phone,
+        role_type,
+        office_hours
       )
     `)
     .eq('slug', slug)
@@ -328,36 +330,120 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
             )}
           </div>
 
-          {advisors && advisors.length > 0 && (
+          {(advisors.length > 0 || program.admissions_url) && (
             <>
               <h2 className="data-section-title" style={{marginTop: '2rem'}}>Admissions Contact</h2>
-              {advisors.map((advisor: any, idx: number) => (
-                <div key={idx} className="advisor-card">
-                  <div className="advisor-left">
-                    <div className="advisor-name">{advisor.name}</div>
-                    <div className="advisor-role">{advisor.title || 'Program Advisor'}</div>
-                    <div className="advisor-contact">
+              {advisors.length > 0 ? advisors.map((advisor: any, idx: number) => {
+                const hasRealContact = advisor.email || advisor.phone
+                return (
+                  <div key={idx} className="advisor-card">
+                    <div className="advisor-left">
+                      <div className="advisor-name">{advisor.name}</div>
+                      <div className="advisor-role">
+                        {advisor.title || advisor.role_type || 'Program Advisor'}
+                      </div>
+                      {hasRealContact ? (
+                        <div className="advisor-contact">
+                          {advisor.email && (
+                            <a
+                              href={`mailto:${advisor.email}`}
+                              className="advisor-email-prominent"
+                              aria-label={`Email ${advisor.name}`}
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.9375rem',
+                                fontWeight: 600,
+                                color: 'var(--teal)',
+                                textDecoration: 'underline',
+                                textUnderlineOffset: '3px',
+                              }}
+                            >
+                              {advisor.email}
+                            </a>
+                          )}
+                          {advisor.phone && <div className="advisor-phone">{advisor.phone}</div>}
+                          {advisor.office_hours && (
+                            <div style={{
+                              fontFamily: 'var(--font)',
+                              fontSize: '0.75rem',
+                              color: 'var(--ink-4)',
+                              marginTop: '4px',
+                            }}>
+                              Office hours: {advisor.office_hours}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="advisor-contact">
+                          {program.admissions_url ? (
+                            <a
+                              href={program.admissions_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                fontFamily: 'var(--font)',
+                                fontSize: '0.8125rem',
+                                color: 'var(--accent)',
+                              }}
+                            >
+                              Visit admissions page to find contact info →
+                            </a>
+                          ) : (
+                            <div className="advisor-phone">No contact details available</div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'flex-end'}}>
                       {advisor.email && (
-                        <a href={`mailto:${advisor.email}`} className="advisor-email" aria-label={`Email ${advisor.name}`}>
-                          {advisor.email}
+                        <a
+                          href={`mailto:${advisor.email}`}
+                          className="advisor-link"
+                          aria-label={`Email ${advisor.name}`}
+                          style={{
+                            background: 'var(--teal)',
+                            color: '#fff',
+                            padding: '0.4rem 1rem',
+                            borderRadius: '6px',
+                            fontWeight: 600,
+                            fontSize: '0.8rem',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          Email Advisor
                         </a>
                       )}
-                      {advisor.phone && <div className="advisor-phone">{advisor.phone}</div>}
+                      {program.admissions_url && (
+                        <a
+                          href={program.admissions_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="advisor-link"
+                          aria-label="Apply to this program"
+                        >
+                          Apply Now →
+                        </a>
+                      )}
                     </div>
                   </div>
-                  {program.admissions_url && (
-                    <a
-                      href={program.admissions_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="advisor-link"
-                      aria-label="Apply to this program"
-                    >
-                      Apply Now →
-                    </a>
-                  )}
+                )
+              }) : program.admissions_url && (
+                <div className="advisor-card">
+                  <div className="advisor-left">
+                    <div className="advisor-name">{program.schools.name} Admissions</div>
+                    <div className="advisor-role">Admissions Office</div>
+                  </div>
+                  <a
+                    href={program.admissions_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="advisor-link"
+                    aria-label="Apply to this program"
+                  >
+                    Apply Now →
+                  </a>
                 </div>
-              ))}
+              )}
             </>
           )}
 

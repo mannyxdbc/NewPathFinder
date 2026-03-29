@@ -70,7 +70,7 @@ export class StatCanFetcher {
 
       return []
     } catch (error: any) {
-      console.log(`  Error: ${error.message}`)
+      console.error(`✗ StatCan fetchRealData failed: ${error.message}`)
       return []
     }
   }
@@ -241,8 +241,8 @@ export class StatCanFetcher {
           field: fieldOfStudy,
           tuition: tuition
         })
-      } catch (err) {
-        // Skip malformed rows
+      } catch (err: any) {
+        console.warn(`  ⚠️  Skipping malformed CSV row: ${err.message}`)
       }
     })
 

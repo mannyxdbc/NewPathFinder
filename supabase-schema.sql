@@ -229,10 +229,11 @@ CREATE POLICY "requirements_admin_all" ON admission_requirements
     EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND is_admin = true)
   );
 
--- program_advisors: Authenticated users only (gated behind login)
-CREATE POLICY "advisors_select_authenticated" ON program_advisors
+-- program_advisors: Public can see for published programs, admin sees all
+CREATE POLICY "advisors_select_published" ON program_advisors
   FOR SELECT USING (
-    auth.uid() IS NOT NULL
+    EXISTS (SELECT 1 FROM programs WHERE programs.id = program_advisors.program_id AND programs.is_published = true)
+    OR EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND is_admin = true)
   );
 
 CREATE POLICY "advisors_admin_all" ON program_advisors

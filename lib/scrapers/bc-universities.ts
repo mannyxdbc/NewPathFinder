@@ -27,37 +27,35 @@ export class BCUniversityScraper {
 
     const programs: BCProgram[] = []
 
-    try {
-      // Scrape universities
-      const ubcPrograms = await this.scrapeUBC()
-      programs.push(...ubcPrograms)
+    const errors: { institution: string; error: string }[] = []
 
-      const sfuPrograms = await this.scrapeSFU()
-      programs.push(...sfuPrograms)
+    const scrapers: Array<{ name: string; fn: () => Promise<BCProgram[]> }> = [
+      { name: 'UBC', fn: () => this.scrapeUBC() },
+      { name: 'SFU', fn: () => this.scrapeSFU() },
+      { name: 'UVic', fn: () => this.scrapeUVic() },
+      { name: 'BCIT', fn: () => this.scrapeBCIT() },
+      { name: 'Langara', fn: () => this.scrapeLangara() },
+      { name: 'Douglas', fn: () => this.scrapeDouglas() },
+      { name: 'Capilano', fn: () => this.scrapeCapilano() },
+    ]
 
-      const uvicPrograms = await this.scrapeUVic()
-      programs.push(...uvicPrograms)
-
-      // Scrape colleges
-      const bcitPrograms = await this.scrapeBCIT()
-      programs.push(...bcitPrograms)
-
-      const langaraPrograms = await this.scrapeLangara()
-      programs.push(...langaraPrograms)
-
-      const douglasPrograms = await this.scrapeDouglas()
-      programs.push(...douglasPrograms)
-
-      const capiPrograms = await this.scrapeCapilano()
-      programs.push(...capiPrograms)
-
-      console.log(`\n✅ Total programs scraped: ${programs.length}`)
-      return programs
-
-    } catch (error: any) {
-      console.error('❌ Scraping failed:', error.message)
-      throw error
+    for (const scraper of scrapers) {
+      try {
+        const result = await scraper.fn()
+        programs.push(...result)
+      } catch (error: any) {
+        console.error(`❌ ${scraper.name} scraping failed: ${error.message}`)
+        errors.push({ institution: scraper.name, error: error.message })
+      }
+      await this.sleep(150)
     }
+
+    console.log(`\n✅ Total programs scraped: ${programs.length}`)
+    if (errors.length > 0) {
+      console.warn(`⚠️  ${errors.length} institution(s) had errors:`)
+      errors.forEach(e => console.warn(`  - ${e.institution}: ${e.error}`))
+    }
+    return programs
   }
 
   /**
@@ -102,9 +100,8 @@ export class BCUniversityScraper {
             programs.push(program)
             process.stdout.write('.')
           }
-        } catch (error) {
-          // Skip failed programs
-          process.stdout.write('x')
+        } catch (error: any) {
+          console.warn(`  ⚠️  Failed to scrape UBC program ${url}: ${error.message}`)
         }
         // Rate limit
         await this.sleep(100)

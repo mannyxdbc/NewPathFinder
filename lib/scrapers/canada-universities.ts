@@ -22,20 +22,31 @@ export class CanadaUniversityScraper {
     console.log('='.repeat(70))
 
     const allPrograms: CanadianProgram[] = []
+    const regionErrors: { region: string; error: string }[] = []
 
     // BC Universities
     console.log('\n🌲 BRITISH COLUMBIA')
     console.log('-'.repeat(70))
-    const bcScraper = new BCUniversityScraper()
-    const bcPrograms = await bcScraper.scrapeAll()
-    allPrograms.push(...bcPrograms.map(p => ({ ...p, province: 'BC' })))
+    try {
+      const bcScraper = new BCUniversityScraper()
+      const bcPrograms = await bcScraper.scrapeAll()
+      allPrograms.push(...bcPrograms.map(p => ({ ...p, province: 'BC' })))
+    } catch (error: any) {
+      console.error(`❌ BC scraping failed: ${error.message}`)
+      regionErrors.push({ region: 'BC', error: error.message })
+    }
 
     // Ontario Universities
     console.log('\n🏙️  ONTARIO')
     console.log('-'.repeat(70))
-    const ontarioScraper = new OntarioUniversityScraper()
-    const ontarioPrograms = await ontarioScraper.scrapeAll()
-    allPrograms.push(...ontarioPrograms.map(p => ({ ...p, province: 'ON' })))
+    try {
+      const ontarioScraper = new OntarioUniversityScraper()
+      const ontarioPrograms = await ontarioScraper.scrapeAll()
+      allPrograms.push(...ontarioPrograms.map(p => ({ ...p, province: 'ON' })))
+    } catch (error: any) {
+      console.error(`❌ Ontario scraping failed: ${error.message}`)
+      regionErrors.push({ region: 'ON', error: error.message })
+    }
 
     // Summary
     console.log('\n' + '='.repeat(70))
@@ -63,6 +74,10 @@ export class CanadaUniversityScraper {
     })
 
     console.log(`\n✅ TOTAL PROGRAMS SCRAPED: ${allPrograms.length}`)
+    if (regionErrors.length > 0) {
+      console.warn(`\n⚠️  ${regionErrors.length} region(s) had errors:`)
+      regionErrors.forEach(e => console.warn(`  - ${e.region}: ${e.error}`))
+    }
     console.log('='.repeat(70) + '\n')
 
     return allPrograms

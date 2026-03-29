@@ -167,6 +167,18 @@ export async function importCanadianUniversities() {
           })
         }
 
+        // Add admissions contact for this program
+        if (newProgram) {
+          const admissionsLabel = programLevel === 'graduate' ? 'Graduate Admissions' : 'Admissions'
+          const { error: advisorError } = await supabase.from('program_advisors').insert({
+            program_id: newProgram.id,
+            name: `${university.name} ${admissionsLabel}`,
+            title: 'Admissions Office',
+            role_type: 'admissions_office',
+          })
+          if (advisorError) console.error(`    ⚠ Advisor insert failed: ${advisorError.message}`)
+        }
+
         console.log(`    ✓ ${program.name} - $${program.tuition?.toLocaleString()} CAD`)
         totalImported++
 
