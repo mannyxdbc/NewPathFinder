@@ -17,7 +17,7 @@ export default function AboutPage() {
           <h1 className="profile-prog-name">About ScholarPath</h1>
           <div className="profile-pills">
             <span className="ppill accent">MVP Stage</span>
-            <span className="ppill">US + Canada</span>
+            <span className="ppill">Canada</span>
           </div>
         </div>
       </div>
@@ -98,7 +98,7 @@ export default function AboutPage() {
           <div className="advisor-role">We're actively building ScholarPath</div>
           <div className="advisor-contact">
             <div className="advisor-phone">
-              Current coverage: US + Canada graduate programs
+              Current coverage: Canadian graduate programs
             </div>
           </div>
         </div>

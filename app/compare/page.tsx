@@ -6,14 +6,20 @@ import Link from 'next/link'
 import Navigation from '@/components/Navigation'
 import { createClient } from '@/lib/supabase/client'
 import { getFreshnessStatus } from '@/lib/utils/freshness'
+import { useSavedPrograms, useSavedComparisons } from '@/hooks/useSavedPrograms'
 
 function CompareContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
-  const programIds = searchParams.get('programs')?.split(',') || []
+  const programIds = searchParams.get('programs')?.split(',').filter(Boolean) || []
   const [programs, setPrograms] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
+  const [saveConfirm, setSaveConfirm] = useState(false)
+  const [saveAllConfirm, setSaveAllConfirm] = useState(false)
+
+  const { savedIds, toggleSaved, addMultiple, isSaved, isHydrated: savedHydrated } = useSavedPrograms()
+  const { comparisons, saveComparison, removeComparison, isHydrated: compHydrated } = useSavedComparisons()
 
   useEffect(() => {
     async function fetchPrograms() {
@@ -49,11 +55,31 @@ function CompareContent() {
     const updated = programs.filter(p => p.id !== programId)
     setPrograms(updated)
     if (updated.length === 0) {
-      router.push('/programs')
+      router.replace('/compare')
     } else {
       router.replace(`/compare?programs=${updated.map(p => p.id).join(',')}`)
     }
   }
+
+  const handleSaveComparison = () => {
+    if (programs.length < 2) return
+    const name = programs.map(p => p.schools?.name || 'Unknown').join(' vs ')
+    saveComparison(programs.map(p => p.id), name)
+    setSaveConfirm(true)
+    setTimeout(() => setSaveConfirm(false), 2500)
+  }
+
+  const handleSaveAllPrograms = () => {
+    addMultiple(programs.map(p => p.id))
+    setSaveAllConfirm(true)
+    setTimeout(() => setSaveAllConfirm(false), 2500)
+  }
+
+  // Check if current comparison already exists in saved list
+  const currentProgramIdSet = programs.map(p => p.id).sort().join(',')
+  const isComparisonAlreadySaved = comparisons.some(
+    c => [...c.programIds].sort().join(',') === currentProgramIdSet
+  )
 
   if (loading) {
     return (
@@ -90,6 +116,7 @@ function CompareContent() {
     )
   }
 
+  // ── Empty state: no programs selected ──
   if (programs.length === 0) {
     return (
       <>
@@ -101,19 +128,75 @@ function CompareContent() {
             </Link>
             <div className="compare-intro">
               <h2>Compare Programs</h2>
-              <p>No programs selected for comparison</p>
+              <p>Select programs from the browse page to compare them side-by-side</p>
             </div>
+
             <div className="empty">
               <div className="empty-icon">📊</div>
               <div className="empty-t">No programs selected</div>
-              <div className="empty-s">Add programs from the search page to compare them side-by-side</div>
+              <div className="empty-s">
+                Browse our catalog and add programs to your comparison tray
+              </div>
+              <Link
+                href="/programs"
+                className="btn-primary"
+                style={{marginTop: '1.5rem', display: 'inline-flex'}}
+              >
+                Add Programs
+              </Link>
             </div>
+
+            {/* Saved comparisons section */}
+            {compHydrated && comparisons.length > 0 && (
+              <div className="saved-section">
+                <h3 className="saved-section-title">Saved Comparisons</h3>
+                <ul className="saved-list" role="list">
+                  {comparisons.map(comp => (
+                    <li key={comp.id} className="saved-item">
+                      <Link
+                        href={`/compare?programs=${comp.programIds.join(',')}`}
+                        className="saved-item-link"
+                      >
+                        <span className="saved-item-name">{comp.name}</span>
+                        <span className="saved-item-meta">
+                          {comp.programIds.length} programs · saved {new Date(comp.savedAt).toLocaleDateString()}
+                        </span>
+                      </Link>
+                      <button
+                        className="saved-item-rm"
+                        onClick={() => removeComparison(comp.id)}
+                        aria-label={`Remove saved comparison: ${comp.name}`}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Saved programs section */}
+            {savedHydrated && savedIds.length > 0 && (
+              <div className="saved-section">
+                <h3 className="saved-section-title">
+                  Saved Programs
+                  <span className="saved-count">{savedIds.length}</span>
+                </h3>
+                <p style={{fontSize: '0.8rem', color: 'var(--ink-4)', marginBottom: '0.75rem'}}>
+                  You can compare your saved programs by selecting them on the browse page.
+                </p>
+                <Link href="/programs" className="btn-secondary" style={{display: 'inline-flex'}}>
+                  View Saved Programs
+                </Link>
+              </div>
+            )}
           </div>
         </main>
       </>
     )
   }
 
+  // ── Active comparison: programs loaded ──
   return (
     <>
       <Navigation />
@@ -124,8 +207,34 @@ function CompareContent() {
       </Link>
 
       <div className="compare-intro">
-        <h2>Compare Programs</h2>
-        <p>Comparing {programs.length} program{programs.length > 1 ? 's' : ''} side-by-side</p>
+        <div className="compare-intro-row">
+          <div>
+            <h2>Compare Programs</h2>
+            <p>Comparing {programs.length} program{programs.length > 1 ? 's' : ''} side-by-side</p>
+          </div>
+          <div className="compare-actions">
+            <Link href="/programs" className="btn-secondary compare-add-btn">
+              + Add More
+            </Link>
+            {programs.length >= 2 && (
+              <button
+                className={`btn-primary compare-save-btn ${saveConfirm ? 'saved' : ''} ${isComparisonAlreadySaved ? 'already-saved' : ''}`}
+                onClick={handleSaveComparison}
+                disabled={isComparisonAlreadySaved}
+                aria-label={isComparisonAlreadySaved ? 'Comparison already saved' : 'Save this comparison'}
+              >
+                {saveConfirm ? 'Saved' : isComparisonAlreadySaved ? 'Saved' : 'Save Comparison'}
+              </button>
+            )}
+            <button
+              className={`btn-secondary compare-save-all-btn ${saveAllConfirm ? 'save-confirmed' : ''}`}
+              onClick={handleSaveAllPrograms}
+              aria-label="Save all programs in this comparison"
+            >
+              {saveAllConfirm ? 'All Saved' : 'Save All Programs'}
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="cmp-scroll">
@@ -136,7 +245,7 @@ function CompareContent() {
               <th scope="col">Criteria</th>
               {programs.map((program) => (
                 <th key={program.id} scope="col">
-                  <div className="cth-school">{program.schools.name}</div>
+                  <div className="cth-school">{program.schools?.name || 'Unknown'}</div>
                   <Link
                     href={`/programs/${program.slug}`}
                     className="cth-name"
@@ -144,13 +253,23 @@ function CompareContent() {
                   >
                     {program.name}
                   </Link>
-                  <button
-                    className="cmp-rm"
-                    aria-label={`Remove ${program.name} from comparison`}
-                    onClick={() => removeProgram(program.id)}
-                  >
-                    Remove
-                  </button>
+                  <div className="cth-actions">
+                    <button
+                      className={`cmp-save ${isSaved(program.id) ? 'is-saved' : ''}`}
+                      onClick={() => toggleSaved(program.id)}
+                      aria-label={isSaved(program.id) ? `Unsave ${program.name}` : `Save ${program.name}`}
+                      aria-pressed={isSaved(program.id)}
+                    >
+                      {isSaved(program.id) ? 'Saved' : 'Save'}
+                    </button>
+                    <button
+                      className="cmp-rm"
+                      aria-label={`Remove ${program.name} from comparison`}
+                      onClick={() => removeProgram(program.id)}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </th>
               ))}
             </tr>
@@ -183,7 +302,7 @@ function CompareContent() {
               {programs.map((program) => (
                 <td key={program.id}>
                   <span className="cmp-val">
-                    {program.schools.city}, {program.schools.state_province}
+                    {program.schools?.city || 'N/A'}, {program.schools?.state_province || ''}
                   </span>
                 </td>
               ))}
@@ -236,7 +355,7 @@ function CompareContent() {
                   <td key={program.id}>
                     {tuition?.total_tuition ? (
                       <span className={`cmp-val ${isBest ? 'best' : ''}`}>
-                        ${tuition.total_tuition.toLocaleString()} {tuition.currency || 'USD'}
+                        ${tuition.total_tuition.toLocaleString()} {tuition.currency || 'CAD'}
                       </span>
                     ) : (
                       <span className="cmp-val">N/A</span>
@@ -252,7 +371,7 @@ function CompareContent() {
                 const tuition = Array.isArray(program.tuition) ? program.tuition[0] : program.tuition
                 return (
                   <td key={program.id}>
-                    <span className="cmp-val">{tuition?.currency || 'USD'}</span>
+                    <span className="cmp-val">{tuition?.currency || 'CAD'}</span>
                   </td>
                 )
               })}
@@ -420,14 +539,14 @@ function CompareContent() {
               <td>School Website</td>
               {programs.map((program) => (
                 <td key={program.id}>
-                  {program.schools.website ? (
+                  {program.schools?.website ? (
                     <a
-                      href={program.schools.website}
+                      href={program.schools?.website}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="cmp-val"
                       style={{color: 'var(--accent)'}}
-                      aria-label={`Visit ${program.schools.name} website`}
+                      aria-label={`Visit ${program.schools?.name || 'Unknown'} website`}
                     >
                       Visit →
                     </a>
@@ -441,11 +560,53 @@ function CompareContent() {
         </table>
       </div>
 
-      <div style={{textAlign: 'center', marginTop: '2rem'}}>
+      <div className="compare-footer">
         <Link href="/programs" className="btn-primary">
-          Browse More Programs
+          + Add More Programs
         </Link>
+        {programs.length >= 2 && !isComparisonAlreadySaved && (
+          <button
+            className={`btn-secondary ${saveConfirm ? 'save-confirmed' : ''}`}
+            onClick={handleSaveComparison}
+            aria-label="Save this comparison"
+          >
+            {saveConfirm ? 'Comparison Saved' : 'Save This Comparison'}
+          </button>
+        )}
       </div>
+
+      {/* Saved comparisons section */}
+      {compHydrated && comparisons.length > 0 && (
+        <div className="saved-section">
+          <h3 className="saved-section-title">Saved Comparisons</h3>
+          <ul className="saved-list" role="list">
+            {comparisons.map(comp => {
+              const isCurrentComparison = [...comp.programIds].sort().join(',') === currentProgramIdSet
+              return (
+                <li key={comp.id} className={`saved-item ${isCurrentComparison ? 'current' : ''}`}>
+                  <Link
+                    href={`/compare?programs=${comp.programIds.join(',')}`}
+                    className="saved-item-link"
+                    aria-current={isCurrentComparison ? 'true' : undefined}
+                  >
+                    <span className="saved-item-name">{comp.name}</span>
+                    <span className="saved-item-meta">
+                      {comp.programIds.length} programs · saved {new Date(comp.savedAt).toLocaleDateString()}
+                    </span>
+                  </Link>
+                  <button
+                    className="saved-item-rm"
+                    onClick={() => removeComparison(comp.id)}
+                    aria-label={`Remove saved comparison: ${comp.name}`}
+                  >
+                    Remove
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
         </div>
       </main>
     </>

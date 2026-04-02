@@ -63,7 +63,7 @@ async function fetchDescription(url: string): Promise<string | null> {
 
     // Strategy 3: first substantial paragraph in main content
     const mainSelectors = ['main', 'article', '[role="main"]', '.content', '#content', '.main-content']
-    let container = $('body')
+    let container: any = $('body')
     for (const sel of mainSelectors) {
       if ($(sel).length) {
         container = $(sel).first()

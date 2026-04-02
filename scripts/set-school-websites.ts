@@ -20,7 +20,6 @@ const EXTENDED_SCHOOL_WEBSITES: Record<string, string> = {
   "Queen's University - Smith School of Business": 'https://smith.queensu.ca',
   'York University - Schulich School of Business': 'https://schulich.yorku.ca',
   'McGill University - Desautels Faculty of Management': 'https://www.mcgill.ca/desautels',
-  'Stanford Graduate School of Business': 'https://www.gsb.stanford.edu',
 }
 
 async function setSchoolWebsites(dryRun: boolean = true) {

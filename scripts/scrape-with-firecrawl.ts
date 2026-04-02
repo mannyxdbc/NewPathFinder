@@ -21,6 +21,8 @@ import {
   FirecrawlScraper,
   ScrapedProgram,
   CANADIAN_UNIVERSITIES,
+  CANADIAN_COLLEGES,
+  ALL_CANADIAN_SCHOOLS,
   UniversityConfig,
 } from '../lib/scrapers/firecrawl-scraper'
 import { programSlug, schoolSlug } from '../lib/utils/slugify'
@@ -39,6 +41,8 @@ function getArg(flag: string): string | undefined {
 
 const applyMode = args.includes('--apply')
 const listOnly = args.includes('--list-only')
+const collegesOnly = args.includes('--colleges-only')
+const universitiesOnly = args.includes('--universities-only')
 const provinceFilter = getArg('--province')?.split(',')
 const universityFilter = getArg('--university')
 const maxPrograms = parseInt(getArg('--max') || '50', 10)
@@ -95,7 +99,7 @@ async function importToSupabase(
 
     if (!school) {
       const website = getSchoolWebsite(university)
-      const config = CANADIAN_UNIVERSITIES.find(u => u.name === university)
+      const config = ALL_CANADIAN_SCHOOLS.find(u => u.name === university)
       const { data: newSchool, error } = await supabase
         .from('schools')
         .insert({
@@ -103,7 +107,7 @@ async function importToSupabase(
           slug: schoolSlug(university),
           website,
           state_province: config?.province || null,
-          country: config?.country === 'CA' ? 'CA' : 'US',
+          country: 'CA',
         })
         .select()
         .single()
@@ -302,8 +306,15 @@ async function main() {
   console.log(`  Scrape details: ${!listOnly}`)
   console.log('='.repeat(60))
 
-  // Filter universities
-  let universities = CANADIAN_UNIVERSITIES
+  // Filter schools
+  let universities: UniversityConfig[]
+  if (collegesOnly) {
+    universities = CANADIAN_COLLEGES
+  } else if (universitiesOnly) {
+    universities = CANADIAN_UNIVERSITIES
+  } else {
+    universities = ALL_CANADIAN_SCHOOLS
+  }
   if (provinceFilter) {
     universities = universities.filter(u => provinceFilter.includes(u.province || ''))
   }
@@ -313,11 +324,12 @@ async function main() {
   }
 
   if (universities.length === 0) {
-    console.error('\n❌ No universities matched your filters.')
+    console.error('\n❌ No schools matched your filters.')
     process.exit(1)
   }
 
-  console.log(`\n🎯 Will scrape ${universities.length} universities:\n`)
+  const label = collegesOnly ? 'colleges' : universitiesOnly ? 'universities' : 'schools'
+  console.log(`\n🎯 Will scrape ${universities.length} ${label}:\n`)
   universities.forEach(u => console.log(`   • ${u.name} (${u.province})`))
 
   // Scrape

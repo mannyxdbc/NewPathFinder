@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
@@ -20,7 +20,6 @@ function ProgramsContent() {
 
   // Filters
   const [query, setQuery] = useState(initialQuery)
-  const [country, setCountry] = useState('All Countries')
   const [school, setSchool] = useState('All Schools')
   const [degreeType, setDegreeType] = useState('All Degrees')
   const [format, setFormat] = useState('All Formats')
@@ -28,6 +27,12 @@ function ProgramsContent() {
   // Infinite scroll
   const [displayCount, setDisplayCount] = useState(50)
   const ITEMS_PER_PAGE = 50
+
+  /** Filter dock: hide on scroll down, show on scroll up (not always visible) */
+  const [filtersVisible, setFiltersVisible] = useState(true)
+  const [dockHeight, setDockHeight] = useState(0)
+  const filterDockRef = useRef<HTMLDivElement>(null)
+  const lastScrollY = useRef(0)
 
   useEffect(() => {
     async function fetchPrograms() {
@@ -125,7 +130,6 @@ function ProgramsContent() {
             p.degree_type,
             p.schools?.city,
             p.schools?.state_province,
-            p.schools?.country
           ].filter(Boolean).join(' ')
 
           // Each search term must match somewhere in the combined text
@@ -143,9 +147,6 @@ function ProgramsContent() {
         )
       }
     }
-    if (country !== 'All Countries') {
-      result = result.filter(p => p.schools?.country === country)
-    }
     if (school !== 'All Schools') {
       result = result.filter(p => p.schools?.name === school)
     }
@@ -159,63 +160,69 @@ function ProgramsContent() {
     setFiltered(result)
     // Reset display count when filters change
     setDisplayCount(50)
-  }, [query, country, school, degreeType, format, programs])
+  }, [query, school, degreeType, format, programs])
 
-  // Reset school filter when country changes (cascading filter)
   useEffect(() => {
-    if (country !== 'All Countries') {
-      setSchool('All Schools')
-    }
-  }, [country])
+    const el = filterDockRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => {
+      setDockHeight(el.offsetHeight)
+    })
+    ro.observe(el)
+    setDockHeight(el.offsetHeight)
+    return () => ro.disconnect()
+  }, [loading, programs.length])
 
-  // Infinite scroll handler
+  // Infinite scroll + show/hide filter dock by scroll direction
   useEffect(() => {
+    const TOP_ALWAYS_SHOW = 80
+    const DELTA_SHOW = -8
+    const DELTA_HIDE = 8
+
+    lastScrollY.current = window.scrollY
+
+    let ticking = false
+
     const handleScroll = () => {
-      const scrollPosition = window.innerHeight + window.scrollY
-      const pageHeight = document.documentElement.scrollHeight
+      const y = window.scrollY
+      const delta = y - lastScrollY.current
+      lastScrollY.current = y
 
-      // Load more when user is 800px from bottom
+      if (y < TOP_ALWAYS_SHOW) {
+        setFiltersVisible(true)
+      } else if (delta > DELTA_HIDE) {
+        setFiltersVisible(false)
+      } else if (delta < DELTA_SHOW) {
+        setFiltersVisible(true)
+      }
+
+      const scrollPosition = window.innerHeight + y
+      const pageHeight = document.documentElement.scrollHeight
       if (scrollPosition >= pageHeight - 800 && displayCount < filtered.length) {
         setDisplayCount(prev => Math.min(prev + ITEMS_PER_PAGE, filtered.length))
       }
     }
 
-    // Throttle scroll events for better performance
-    let isScrolling: NodeJS.Timeout
-    const throttledScroll = () => {
-      clearTimeout(isScrolling)
-      isScrolling = setTimeout(handleScroll, 100)
+    const onScroll = () => {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(() => {
+        handleScroll()
+        ticking = false
+      })
     }
 
-    window.addEventListener('scroll', throttledScroll)
-    return () => {
-      window.removeEventListener('scroll', throttledScroll)
-      clearTimeout(isScrolling)
-    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [displayCount, filtered.length])
 
   // Get unique values for filters
-  const allCountries = Array.from(new Set(programs.map(p => p.schools?.country).filter(Boolean)))
-  // Sort with Canada first, then United States, then others alphabetically
-  const sortedCountries = allCountries.sort((a, b) => {
-    if (a === 'Canada') return -1
-    if (b === 'Canada') return 1
-    if (a === 'United States') return -1
-    if (b === 'United States') return 1
-    return a.localeCompare(b)
-  })
-  const uniqueCountries = ['All Countries', ...sortedCountries]
-
-  // Filter schools based on selected country (cascading filter)
-  const availableSchools = country === 'All Countries'
-    ? programs
-    : programs.filter(p => p.schools?.country === country)
-  const uniqueSchools = ['All Schools', ...Array.from(new Set(availableSchools.map(p => p.schools?.name).filter(Boolean))).sort()]
+  const uniqueSchools = ['All Schools', ...Array.from(new Set(programs.map(p => p.schools?.name).filter(Boolean))).sort()]
 
   const uniqueDegrees = ['All Degrees', ...Array.from(new Set(programs.map(p => p.degree_type).filter(Boolean)))]
   const uniqueFormats = ['All Formats', ...Array.from(new Set(programs.map(p => p.format).filter(Boolean)))]
 
-  const hasFilters = query || country !== 'All Countries' || school !== 'All Schools' || degreeType !== 'All Degrees' || format !== 'All Formats'
+  const hasFilters = query || school !== 'All Schools' || degreeType !== 'All Degrees' || format !== 'All Formats'
 
   const handleCompare = (programId: string) => {
     const newList = compareList.includes(programId)
@@ -234,57 +241,59 @@ function ProgramsContent() {
 
       <main id="main-content">
         <div className="search-page">
-          <div className="search-header">
-            <h1 className="search-title">Graduate Programs</h1>
-            <div className="search-sub">US & Canada · {filtered.length} of {programs.length} programs</div>
-          </div>
           <div aria-live="polite" aria-atomic="true" className="sr-only">
             {!loading && `${filtered.length} programs found`}
           </div>
 
-          {/* Sticky search section */}
-          <div style={{position: 'sticky', top: '0', zIndex: 100, background: 'var(--paper)', paddingTop: '1rem', paddingBottom: '1rem', borderBottom: '1px solid var(--rule)'}}>
-            <div className="searchbar">
-              <span className="searchbar-icon" aria-hidden="true">🔍</span>
-              <input
-                type="search"
-                placeholder="Search program, school, degree, city... (try 'UBC' or 'psychology')"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search programs"
-              />
-            </div>
+          <div
+            className="programs-filter-spacer"
+            style={{ height: filtersVisible ? dockHeight : 0 }}
+            aria-hidden
+          />
 
-            <div className="filters-row">
-              <div className="filter-group">
-                <label htmlFor="filter-country" className="filter-lbl">Country</label>
-                <select id="filter-country" className="filter-sel" value={country} onChange={(e) => setCountry(e.target.value)}>
-                  {uniqueCountries.map(c => <option key={c}>{c}</option>)}
-                </select>
+          <div
+            ref={filterDockRef}
+            className={`programs-filter-dock${filtersVisible ? '' : ' programs-filter-dock--hidden'}`}
+            aria-hidden={!filtersVisible}
+          >
+            <div className="programs-filter-dock-inner">
+              <div className="searchbar">
+                <span className="searchbar-icon" aria-hidden="true">🔍</span>
+                <input
+                  type="search"
+                  placeholder="Search program, school, degree, city... (try 'UBC' or 'psychology')"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onFocus={() => setFiltersVisible(true)}
+                  aria-label="Search programs"
+                />
               </div>
-              <div className="filter-group">
-                <label htmlFor="filter-school" className="filter-lbl">School</label>
-                <select id="filter-school" className="filter-sel" value={school} onChange={(e) => setSchool(e.target.value)}>
-                  {uniqueSchools.map(s => <option key={s}>{s}</option>)}
-                </select>
+
+              <div className="filters-row">
+                <div className="filter-group">
+                  <label htmlFor="filter-school" className="filter-lbl">School</label>
+                  <select id="filter-school" className="filter-sel" value={school} onChange={(e) => setSchool(e.target.value)} onFocus={() => setFiltersVisible(true)}>
+                    {uniqueSchools.map(s => <option key={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div className="filter-group">
+                  <label htmlFor="filter-degree" className="filter-lbl">Degree</label>
+                  <select id="filter-degree" className="filter-sel" value={degreeType} onChange={(e) => setDegreeType(e.target.value)} onFocus={() => setFiltersVisible(true)}>
+                    {uniqueDegrees.map(d => <option key={d}>{d}</option>)}
+                  </select>
+                </div>
+                <div className="filter-group">
+                  <label htmlFor="filter-format" className="filter-lbl">Format</label>
+                  <select id="filter-format" className="filter-sel" value={format} onChange={(e) => setFormat(e.target.value)} onFocus={() => setFiltersVisible(true)}>
+                    {uniqueFormats.map(f => <option key={f}>{f}</option>)}
+                  </select>
+                </div>
+                {hasFilters && (
+                  <button type="button" className="filter-clear" onClick={() => { setQuery(''); setSchool('All Schools'); setDegreeType('All Degrees'); setFormat('All Formats'); }}>
+                    Clear ×
+                  </button>
+                )}
               </div>
-              <div className="filter-group">
-                <label htmlFor="filter-degree" className="filter-lbl">Degree</label>
-                <select id="filter-degree" className="filter-sel" value={degreeType} onChange={(e) => setDegreeType(e.target.value)}>
-                  {uniqueDegrees.map(d => <option key={d}>{d}</option>)}
-                </select>
-              </div>
-              <div className="filter-group">
-                <label htmlFor="filter-format" className="filter-lbl">Format</label>
-                <select id="filter-format" className="filter-sel" value={format} onChange={(e) => setFormat(e.target.value)}>
-                  {uniqueFormats.map(f => <option key={f}>{f}</option>)}
-                </select>
-              </div>
-              {hasFilters && (
-                <button className="filter-clear" onClick={() => { setQuery(''); setCountry('All Countries'); setSchool('All Schools'); setDegreeType('All Degrees'); setFormat('All Formats'); }}>
-                  Clear ×
-                </button>
-              )}
             </div>
           </div>
 
@@ -343,7 +352,7 @@ function ProgramsContent() {
                         <div className="pcard-logo" aria-hidden="true">{getSchoolInitials(program.schools?.name)}</div>
                         <div className="pcard-info">
                           <div className="pcard-school">
-                            {program.schools?.name} · {program.schools?.city}, {program.schools?.state_province} {['Canada', 'CA'].includes(program.schools?.country) ? '🇨🇦' : ''}
+                            {program.schools?.name} · {program.schools?.city}, {program.schools?.state_province}
                           </div>
                           <div className="pcard-name">{program.name}</div>
                         </div>
@@ -396,7 +405,6 @@ function ProgramsContent() {
                         <div className="pcard-tags">
                           {program.degree_type && <span className="ptag">{program.degree_type}</span>}
                           {program.format && <span className="ptag">{program.format}</span>}
-                          {program.schools?.country && <span className="ptag">{program.schools.country}</span>}
                         </div>
                         {(() => {
                           const f = getFreshnessStatus(program.last_verified_at)

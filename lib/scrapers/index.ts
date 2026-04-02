@@ -30,7 +30,7 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
           .insert({
             name: program.schoolName,
             slug: schoolSlug(program.schoolName),
-            country: 'US'
+            country: 'CA'
           })
           .select()
           .single()
@@ -101,7 +101,7 @@ export async function importProgramsToDatabase(programs: ProgramData[]) {
         await supabase.from('tuition').insert({
           program_id: newProgram.id,
           total_tuition: program.tuition,
-          currency: program.currency || 'USD'
+          currency: program.currency || 'CAD'
         })
       }
 

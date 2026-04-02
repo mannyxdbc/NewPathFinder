@@ -44,11 +44,13 @@ export interface ScrapedProgram {
 
 export interface UniversityConfig {
   name: string
-  country: 'CA' | 'US'
+  country: 'CA'
   province?: string
   gradProgramsUrl: string
   /** CSS-style path pattern for individual program pages (used with map --search) */
   programPathPattern?: string
+  /** If true, this is a college/polytechnic — use broader program search */
+  isCollege?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -74,6 +76,42 @@ export const CANADIAN_UNIVERSITIES: UniversityConfig[] = [
     country: 'CA',
     province: 'BC',
     gradProgramsUrl: 'https://www.uvic.ca/graduate/programs/index.php',
+  },
+  {
+    name: 'University of Northern British Columbia',
+    country: 'CA',
+    province: 'BC',
+    gradProgramsUrl: 'https://www.unbc.ca/graduate-programs',
+  },
+  {
+    name: 'Thompson Rivers University',
+    country: 'CA',
+    province: 'BC',
+    gradProgramsUrl: 'https://www.tru.ca/programs/graduate.html',
+  },
+  {
+    name: 'BCIT',
+    country: 'CA',
+    province: 'BC',
+    gradProgramsUrl: 'https://www.bcit.ca/programs/?program_type=graduate',
+  },
+  {
+    name: 'Capilano University',
+    country: 'CA',
+    province: 'BC',
+    gradProgramsUrl: 'https://www.capilanou.ca/programs--courses/',
+  },
+  {
+    name: 'Kwantlen Polytechnic University',
+    country: 'CA',
+    province: 'BC',
+    gradProgramsUrl: 'https://www.kpu.ca/programs',
+  },
+  {
+    name: 'Royal Roads University',
+    country: 'CA',
+    province: 'BC',
+    gradProgramsUrl: 'https://www.royalroads.ca/programs',
   },
 
   // Ontario
@@ -131,6 +169,60 @@ export const CANADIAN_UNIVERSITIES: UniversityConfig[] = [
     province: 'ON',
     gradProgramsUrl: 'https://www.torontomu.ca/graduate/programs/',
   },
+  {
+    name: 'University of Guelph',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://graduatestudies.uoguelph.ca/programs',
+  },
+  {
+    name: 'University of Windsor',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://www.uwindsor.ca/graduate-studies/programs',
+  },
+  {
+    name: 'Wilfrid Laurier University',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://www.wlu.ca/programs/graduate/index.html',
+  },
+  {
+    name: 'Brock University',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://brocku.ca/graduate-studies/programs/',
+  },
+  {
+    name: 'Ontario Tech University',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://ontariotechu.ca/programs/graduate/',
+  },
+  {
+    name: 'Lakehead University',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://www.lakeheadu.ca/programs/graduate',
+  },
+  {
+    name: 'Trent University',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://www.trentu.ca/graduatestudies/programs',
+  },
+  {
+    name: 'Nipissing University',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://www.nipissingu.ca/academics/graduate-studies',
+  },
+  {
+    name: 'Laurentian University',
+    country: 'CA',
+    province: 'ON',
+    gradProgramsUrl: 'https://laurentian.ca/graduate-studies',
+  },
 
   // Quebec
   {
@@ -151,6 +243,24 @@ export const CANADIAN_UNIVERSITIES: UniversityConfig[] = [
     province: 'QC',
     gradProgramsUrl: 'https://www.ulaval.ca/etudes/programmes',
   },
+  {
+    name: 'Université de Montréal',
+    country: 'CA',
+    province: 'QC',
+    gradProgramsUrl: 'https://admission.umontreal.ca/programmes/',
+  },
+  {
+    name: 'Université de Sherbrooke',
+    country: 'CA',
+    province: 'QC',
+    gradProgramsUrl: 'https://www.usherbrooke.ca/admission/programmes',
+  },
+  {
+    name: 'HEC Montréal',
+    country: 'CA',
+    province: 'QC',
+    gradProgramsUrl: 'https://www.hec.ca/en/programs/index.html',
+  },
 
   // Alberta
   {
@@ -165,6 +275,18 @@ export const CANADIAN_UNIVERSITIES: UniversityConfig[] = [
     province: 'AB',
     gradProgramsUrl: 'https://grad.ucalgary.ca/future-students/explore-programs',
   },
+  {
+    name: 'University of Lethbridge',
+    country: 'CA',
+    province: 'AB',
+    gradProgramsUrl: 'https://www.ulethbridge.ca/graduate-studies/programs',
+  },
+  {
+    name: 'Athabasca University',
+    country: 'CA',
+    province: 'AB',
+    gradProgramsUrl: 'https://www.athabascau.ca/programs/graduate/index.html',
+  },
 
   // Saskatchewan & Manitoba
   {
@@ -178,6 +300,24 @@ export const CANADIAN_UNIVERSITIES: UniversityConfig[] = [
     country: 'CA',
     province: 'MB',
     gradProgramsUrl: 'https://umanitoba.ca/graduate-studies/programs',
+  },
+  {
+    name: 'University of Regina',
+    country: 'CA',
+    province: 'SK',
+    gradProgramsUrl: 'https://www.uregina.ca/gradstudies/programs/index.html',
+  },
+  {
+    name: 'University of Winnipeg',
+    country: 'CA',
+    province: 'MB',
+    gradProgramsUrl: 'https://www.uwinnipeg.ca/graduate-studies/programs.html',
+  },
+  {
+    name: 'Brandon University',
+    country: 'CA',
+    province: 'MB',
+    gradProgramsUrl: 'https://www.brandonu.ca/graduate-studies/programs/',
   },
 
   // Atlantic
@@ -199,6 +339,142 @@ export const CANADIAN_UNIVERSITIES: UniversityConfig[] = [
     province: 'NL',
     gradProgramsUrl: 'https://www.mun.ca/sgs/programs/',
   },
+  {
+    name: 'Saint Mary\'s University',
+    country: 'CA',
+    province: 'NS',
+    gradProgramsUrl: 'https://www.smu.ca/academics/graduate-programs.html',
+  },
+  {
+    name: 'Acadia University',
+    country: 'CA',
+    province: 'NS',
+    gradProgramsUrl: 'https://www2.acadiau.ca/graduate.html',
+  },
+  {
+    name: 'Cape Breton University',
+    country: 'CA',
+    province: 'NS',
+    gradProgramsUrl: 'https://www.cbu.ca/academics/graduate-programs/',
+  },
+  {
+    name: 'Mount Allison University',
+    country: 'CA',
+    province: 'NB',
+    gradProgramsUrl: 'https://www.mta.ca/programs/',
+  },
+  {
+    name: 'St. Thomas University',
+    country: 'CA',
+    province: 'NB',
+    gradProgramsUrl: 'https://www.stu.ca/graduate/',
+  },
+  {
+    name: 'University of Prince Edward Island',
+    country: 'CA',
+    province: 'PE',
+    gradProgramsUrl: 'https://www.upei.ca/programs?field_program_level_target_id=38',
+  },
+]
+
+// ---------------------------------------------------------------------------
+// Canadian college & polytechnic configurations
+// ---------------------------------------------------------------------------
+
+export const CANADIAN_COLLEGES: UniversityConfig[] = [
+  // ── British Columbia ──────────────────────────────────────────────────────
+  { name: 'Camosun College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://camosun.ca/programs-courses' },
+  { name: 'Douglas College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://www.douglascollege.ca/programs-courses' },
+  { name: 'Langara College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://langara.ca/programs-and-courses/programs/index.html' },
+  { name: 'Okanagan College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://www.okanagan.bc.ca/programs' },
+  { name: 'College of New Caledonia', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://cnc.bc.ca/programs' },
+  { name: 'Selkirk College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://selkirk.ca/programs' },
+  { name: 'North Island College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://www.nic.bc.ca/programs/' },
+  { name: 'Columbia College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://www.columbiacollege.ca/programs/' },
+  { name: 'College of the Rockies', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://cotr.bc.ca/programs/' },
+  { name: 'Coast Mountain College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://coastmountaincollege.ca/programs' },
+  { name: 'Vancouver Community College', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://www.vcc.ca/programs/' },
+  { name: 'Justice Institute of British Columbia', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://www.jibc.ca/programs' },
+  { name: 'British Columbia Institute of Technology', country: 'CA', province: 'BC', isCollege: true, gradProgramsUrl: 'https://www.bcit.ca/programs/' },
+
+  // ── Alberta ───────────────────────────────────────────────────────────────
+  { name: 'SAIT', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://www.sait.ca/programs-and-courses' },
+  { name: 'NAIT', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://www.nait.ca/programs' },
+  { name: 'Bow Valley College', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://bowvalleycollege.ca/programs' },
+  { name: 'NorQuest College', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://www.norquest.ca/programs.aspx' },
+  { name: 'Lethbridge College', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://lethbridgecollege.ca/programs' },
+  { name: 'Medicine Hat College', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://www.mhc.ab.ca/ProgramsandCourses' },
+  { name: 'Olds College of Agriculture & Technology', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://www.oldscollege.ca/programs/index.html' },
+  { name: 'Lakeland College', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://www.lakelandcollege.ca/programs/' },
+  { name: 'Northwestern Polytechnic', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://www.nwpolytech.ca/programs/' },
+  { name: 'Red Deer Polytechnic', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://rdpolytech.ca/programs' },
+  { name: 'Keyano College', country: 'CA', province: 'AB', isCollege: true, gradProgramsUrl: 'https://www.keyano.ca/en/programs-and-courses/programs-and-courses.aspx' },
+
+  // ── Saskatchewan ──────────────────────────────────────────────────────────
+  { name: 'Saskatchewan Polytechnic', country: 'CA', province: 'SK', isCollege: true, gradProgramsUrl: 'https://saskpolytech.ca/programs-and-courses/' },
+  { name: 'Carlton Trail College', country: 'CA', province: 'SK', isCollege: true, gradProgramsUrl: 'https://www.carltontrailcollege.com/programs/' },
+  { name: 'Great Plains College', country: 'CA', province: 'SK', isCollege: true, gradProgramsUrl: 'https://www.greatplainscollege.ca/programs' },
+  { name: 'Parkland College', country: 'CA', province: 'SK', isCollege: true, gradProgramsUrl: 'https://www.parklandcollege.sk.ca/programs' },
+
+  // ── Manitoba ──────────────────────────────────────────────────────────────
+  { name: 'Red River College Polytechnic', country: 'CA', province: 'MB', isCollege: true, gradProgramsUrl: 'https://www.rrc.ca/explore/programs/' },
+  { name: 'Assiniboine Community College', country: 'CA', province: 'MB', isCollege: true, gradProgramsUrl: 'https://assiniboine.net/programs' },
+  { name: 'University College of the North', country: 'CA', province: 'MB', isCollege: true, gradProgramsUrl: 'https://www.ucn.ca/academics/programs/' },
+
+  // ── Ontario ───────────────────────────────────────────────────────────────
+  { name: 'Seneca Polytechnic', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.senecapolytechnic.ca/programs.html' },
+  { name: 'Humber Polytechnic', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://humber.ca/programs.html' },
+  { name: 'George Brown College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.georgebrown.ca/programs' },
+  { name: 'Sheridan College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.sheridancollege.ca/programs' },
+  { name: 'Centennial College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.centennialcollege.ca/programs-courses' },
+  { name: 'Conestoga College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.conestogac.on.ca/programs' },
+  { name: 'Algonquin College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.algonquincollege.com/programs/' },
+  { name: 'Fanshawe College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.fanshawec.ca/programs-and-courses' },
+  { name: 'Mohawk College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.mohawkcollege.ca/programs' },
+  { name: 'Durham College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://durhamcollege.ca/programs' },
+  { name: 'Niagara College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.niagaracollege.ca/programs/' },
+  { name: 'Georgian College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.georgiancollege.ca/programs/' },
+  { name: 'St. Lawrence College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.stlawrencecollege.ca/programs/' },
+  { name: 'Fleming College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://flemingcollege.ca/programs' },
+  { name: 'Lambton College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.lambtoncollege.ca/programs/' },
+  { name: 'Loyalist College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.loyalistcollege.com/programs/' },
+  { name: 'Cambrian College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://cambriancollege.ca/programs/' },
+  { name: 'Confederation College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.confederationcollege.ca/programs' },
+  { name: 'La Cité', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.collegelacite.ca/programmes' },
+  { name: 'Collège Boréal', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.collegeboreal.ca/programmes' },
+  { name: 'Canadore College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.canadorecollege.ca/programs' },
+  { name: 'Sault College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.saultcollege.ca/programs' },
+  { name: 'Northern College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.northerncollege.ca/programs/' },
+  { name: 'St. Clair College', country: 'CA', province: 'ON', isCollege: true, gradProgramsUrl: 'https://www.stclaircollege.ca/programs' },
+
+  // ── Quebec ────────────────────────────────────────────────────────────────
+  { name: 'Dawson College', country: 'CA', province: 'QC', isCollege: true, gradProgramsUrl: 'https://www.dawsoncollege.qc.ca/programs/' },
+  { name: 'Vanier College', country: 'CA', province: 'QC', isCollege: true, gradProgramsUrl: 'https://www.vaniercollege.qc.ca/programs/' },
+  { name: 'John Abbott College', country: 'CA', province: 'QC', isCollege: true, gradProgramsUrl: 'https://www.johnabbott.qc.ca/academics/programs/' },
+  { name: 'Champlain College', country: 'CA', province: 'QC', isCollege: true, gradProgramsUrl: 'https://www.champlaincollege.qc.ca/programs/' },
+  { name: 'Heritage College', country: 'CA', province: 'QC', isCollege: true, gradProgramsUrl: 'https://www.cegep-heritage.qc.ca/programs/' },
+  { name: 'Cégep du Vieux Montréal', country: 'CA', province: 'QC', isCollege: true, gradProgramsUrl: 'https://www.cvm.qc.ca/programmes/' },
+  { name: 'Cégep de Sherbrooke', country: 'CA', province: 'QC', isCollege: true, gradProgramsUrl: 'https://www.cegepsherbrooke.qc.ca/fr/programmes-etudes' },
+  { name: 'Cégep Limoilou', country: 'CA', province: 'QC', isCollege: true, gradProgramsUrl: 'https://www.cegeplimoilou.ca/futurs-etudiants/programmes/' },
+
+  // ── Atlantic ──────────────────────────────────────────────────────────────
+  { name: 'Nova Scotia Community College', country: 'CA', province: 'NS', isCollege: true, gradProgramsUrl: 'https://www.nscc.ca/programs-and-courses/programs/index.asp' },
+  { name: 'New Brunswick Community College', country: 'CA', province: 'NB', isCollege: true, gradProgramsUrl: 'https://nbcc.ca/programs-courses' },
+  { name: 'Collège communautaire du Nouveau-Brunswick', country: 'CA', province: 'NB', isCollege: true, gradProgramsUrl: 'https://ccnb.ca/programmes-et-cours/' },
+  { name: 'Holland College', country: 'CA', province: 'PE', isCollege: true, gradProgramsUrl: 'https://www.hollandcollege.com/programs/index.html' },
+  { name: 'College of the North Atlantic', country: 'CA', province: 'NL', isCollege: true, gradProgramsUrl: 'https://www.cna.nl.ca/programs-courses/' },
+  { name: 'Marine Institute', country: 'CA', province: 'NL', isCollege: true, gradProgramsUrl: 'https://www.mi.mun.ca/programsandcourses/' },
+
+  // ── Territories ───────────────────────────────────────────────────────────
+  { name: 'Aurora College', country: 'CA', province: 'NT', isCollege: true, gradProgramsUrl: 'https://www.auroracollege.nt.ca/programs/' },
+  { name: 'Yukon University', country: 'CA', province: 'YT', isCollege: true, gradProgramsUrl: 'https://www.yukonu.ca/programs' },
+  { name: 'Nunavut Arctic College', country: 'CA', province: 'NU', isCollege: true, gradProgramsUrl: 'https://www.arcticcollege.ca/programs' },
+]
+
+// Combined list for convenience
+export const ALL_CANADIAN_SCHOOLS: UniversityConfig[] = [
+  ...CANADIAN_UNIVERSITIES,
+  ...CANADIAN_COLLEGES,
 ]
 
 // ---------------------------------------------------------------------------
@@ -226,7 +502,7 @@ export class FirecrawlScraper {
 
     try {
       const result = await this.app.map(university.gradProgramsUrl, {
-        search: 'graduate programs',
+        search: university.isCollege ? 'programs courses diplomas certificates' : 'graduate programs',
         limit,
       })
 
@@ -364,15 +640,25 @@ export class FirecrawlScraper {
     maxProgramsPerSchool?: number
     scrapeDetails?: boolean
     provinces?: string[]
+    collegesOnly?: boolean
+    universitiesOnly?: boolean
   } = {}): Promise<{ university: string; programs: ScrapedProgram[] }[]> {
-    const { maxProgramsPerSchool = 50, scrapeDetails = true, provinces } = options
+    const { maxProgramsPerSchool = 50, scrapeDetails = true, provinces, collegesOnly, universitiesOnly } = options
 
-    let universities = CANADIAN_UNIVERSITIES
+    let universities: UniversityConfig[]
+    if (collegesOnly) {
+      universities = CANADIAN_COLLEGES
+    } else if (universitiesOnly) {
+      universities = CANADIAN_UNIVERSITIES
+    } else {
+      universities = ALL_CANADIAN_SCHOOLS
+    }
     if (provinces) {
       universities = universities.filter(u => provinces.includes(u.province || ''))
     }
 
-    console.log(`🍁 Scraping ${universities.length} Canadian universities...\n`)
+    const label = collegesOnly ? 'colleges' : universitiesOnly ? 'universities' : 'schools'
+    console.log(`🍁 Scraping ${universities.length} Canadian ${label}...\n`)
 
     const results: { university: string; programs: ScrapedProgram[] }[] = []
     const errors: { university: string; error: string }[] = []
@@ -438,7 +724,7 @@ export class FirecrawlScraper {
     // Strategy 2: Parse markdown links in lists (UofT, McMaster format)
     // - [Program Name](url)
     if (programs.length === 0) {
-      const linkRegex = /\[([^\]]+)\]\((https?:\/\/[^)]+(?:program|degree|graduate|master|phd|doctor|study)[^)]*)\)/gi
+      const linkRegex = /\[([^\]]+)\]\((https?:\/\/[^)]+(?:program|degree|graduate|master|phd|doctor|study|diploma|certificate|apprentice|course|credential)[^)]*)\)/gi
       while ((match = linkRegex.exec(markdown)) !== null) {
         const [, name, url] = match
         if (name.length < 5 || name.length > 200) continue
@@ -475,6 +761,63 @@ export class FirecrawlScraper {
             level: this.inferLevel(degreeType),
             url,
           })
+        }
+      }
+    }
+
+    // Strategy 4: For colleges — pick up links where the URL contains program-like paths
+    // even if degree type is Unknown (colleges often list "Welding", "Nursing" without degree prefix)
+    if (programs.length === 0 && university.isCollege) {
+      const collegeLinkRegex = /\[([^\]]{5,150})\]\((https?:\/\/[^)]+(?:program|course|credential|diploma|certificate|apprentice)[^)]*)\)/gi
+      while ((match = collegeLinkRegex.exec(markdown)) !== null) {
+        const [, name, url] = match
+        const lower = name.toLowerCase()
+        if (lower.includes('skip') || lower.includes('search') || lower.includes('menu') ||
+            lower.includes('contact') || lower.includes('home') || lower.includes('news') ||
+            lower.includes('apply') || lower.includes('admission') || lower.includes('tuition')) continue
+
+        if (!programs.find(p => p.url === url)) {
+          const degreeType = this.extractDegreeType(name)
+          programs.push({
+            university: university.name,
+            name: name.trim(),
+            degreeType: degreeType !== 'Unknown' ? degreeType : 'Diploma',
+            level: this.inferLevel(degreeType !== 'Unknown' ? degreeType : 'Diploma'),
+            url,
+          })
+        }
+      }
+    }
+
+    // Strategy 5: For colleges — last resort, pick up any links that look like program names
+    if (programs.length === 0 && university.isCollege) {
+      const lines = markdown.split('\n')
+      for (const line of lines) {
+        const linkMatch = line.match(/\[([^\]]{5,100})\]\((https?:\/\/[^)]+)\)/)
+        if (!linkMatch) continue
+        const [, name, url] = linkMatch
+        const lower = name.toLowerCase()
+        // Skip navigation/boilerplate
+        if (lower.includes('skip') || lower.includes('search') || lower.includes('menu') ||
+            lower.includes('contact') || lower.includes('home') || lower.includes('news') ||
+            lower.includes('apply') || lower.includes('admission') || lower.includes('tuition') ||
+            lower.includes('international') || lower.includes('student life') || lower.includes('about') ||
+            lower.includes('login') || lower.includes('faculty') || lower.includes('campus') ||
+            lower.includes('library') || lower.includes('support') || lower.includes('services')) continue
+
+        // Must look like it's part of a program listing (in a list, heading, or table)
+        if (line.trim().startsWith('-') || line.trim().startsWith('*') || line.trim().startsWith('|') ||
+            /^#{1,4}\s/.test(line.trim())) {
+          const degreeType = this.extractDegreeType(name)
+          if (!programs.find(p => p.url === url)) {
+            programs.push({
+              university: university.name,
+              name: name.trim(),
+              degreeType: degreeType !== 'Unknown' ? degreeType : 'Diploma',
+              level: this.inferLevel(degreeType !== 'Unknown' ? degreeType : 'Diploma'),
+              url,
+            })
+          }
         }
       }
     }
@@ -516,7 +859,7 @@ export class FirecrawlScraper {
     const intlTuitionMatch = markdown.match(/(?:tuition|fees).*?(?:international|out[- ]?of[- ]?state).*?\$?([\d,]+(?:\.\d{2})?)/i)
     if (tuitionMatch || intlTuitionMatch) {
       detail.tuition = {
-        currency: university.country === 'CA' ? 'CAD' : 'USD',
+        currency: 'CAD',
         domestic: tuitionMatch ? parseFloat(tuitionMatch[1].replace(/,/g, '')) : undefined,
         international: intlTuitionMatch ? parseFloat(intlTuitionMatch[1].replace(/,/g, '')) : undefined,
       }
@@ -640,15 +983,20 @@ export class FirecrawlScraper {
     if (upper.includes('GRADUATE CERTIFICATE') || upper.includes('GCERT')) return 'Graduate Certificate'
     if (upper.includes('GRADUATE DIPLOMA')) return 'Graduate Diploma'
     if (upper.includes('POST-BACCALAUREATE') || upper.includes('POST-BACC')) return 'Post-Baccalaureate'
+    if (upper.includes('BACHELOR') || upper.includes('B.SC') || upper.includes('B.A.') || upper.includes('BTECH') || upper.includes('B.TECH')) return 'Bachelor'
+    if (upper.includes('APPLIED DEGREE')) return 'Applied Degree'
+    if (upper.includes('ADVANCED DIPLOMA')) return 'Advanced Diploma'
+    if (upper.includes('POSTGRADUATE') || upper.includes('POST-GRADUATE')) return 'Postgraduate Certificate'
     if (upper.includes('DIPLOMA')) return 'Diploma'
     if (upper.includes('CERTIFICATE')) return 'Certificate'
+    if (upper.includes('APPRENTICE')) return 'Apprenticeship'
     return 'Unknown'
   }
 
   private inferLevel(degreeType: string): 'undergraduate' | 'graduate' | 'professional' {
     const grad = ['PhD', 'MBA', 'MSc', 'MA', 'MEng', 'MEd', 'MASc', 'MArch', 'LLM', 'MSW', 'MPP', 'MDS',
-                  'Master', 'Graduate Certificate', 'Graduate Diploma', 'Post-Baccalaureate']
-    const professional = ['MD', 'JD', 'DDS', 'PharmD']
+                  'Master', 'Graduate Certificate', 'Graduate Diploma', 'Post-Baccalaureate', 'Postgraduate Certificate']
+    const professional = ['MD', 'JD', 'DDS', 'PharmD', 'Applied Degree']
     if (grad.includes(degreeType)) return 'graduate'
     if (professional.includes(degreeType)) return 'professional'
     return 'undergraduate'

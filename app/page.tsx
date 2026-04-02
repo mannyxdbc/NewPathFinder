@@ -22,15 +22,12 @@ export default async function Home() {
         <div className="hero-wrap">
           <div className="hero-bg" aria-hidden="true" />
           <div className="hero-content">
-            <div className="hero-tag">
-              CA & US
-            </div>
             <h1 className="hero-h1">
-              Research university programs<br />
+              Research Canadian university programs<br />
               without the <em>noise.</em>
             </h1>
             <p className="hero-sub">
-              ScholarPath centralises tuition, admissions data, deadlines, and advisor contacts for graduate programs across the US and Canada — so you can compare programs in minutes, not hours.
+              ScholarPath centralises tuition, admissions data, deadlines, and advisor contacts for graduate programs across Canada — so you can compare programs in minutes, not hours.
             </p>
             <div className="hero-stats">
               <div className="hero-stat">

@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import Navigation from '@/components/Navigation'
+import SaveProgramButton from '@/components/SaveProgramButton'
 import { notFound } from 'next/navigation'
 import { getFreshnessStatus } from '@/lib/utils/freshness'
 
@@ -128,11 +129,11 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
             </div>
             <div className="profile-actions">
               {tuitionData?.total_tuition && (
-                <div className="act-btn act-outline" aria-label={`Total tuition: ${tuitionData.total_tuition.toLocaleString()} ${tuitionData.currency || 'USD'}`}>
+                <div className="act-btn act-outline" aria-label={`Total tuition: ${tuitionData.total_tuition.toLocaleString()} ${tuitionData.currency || 'CAD'}`}>
                   ${tuitionData.total_tuition.toLocaleString()}
                 </div>
               )}
-              <button className="act-btn act-primary" aria-label="Save program (coming soon)" aria-disabled="true" title="Coming soon">Save</button>
+              <SaveProgramButton programId={program.id} />
               <Link href={`/compare?programs=${program.id}`} className="act-btn act-teal" aria-label="Compare this program">
                 Compare
               </Link>
@@ -174,7 +175,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
               <div className="highlight-item">
                 <span className="highlight-icon" aria-hidden="true">💰</span>
                 <span className="highlight-text">
-                  <strong>Total Tuition:</strong> ${tuitionData.total_tuition.toLocaleString()} {tuitionData.currency || 'USD'}
+                  <strong>Total Tuition:</strong> ${tuitionData.total_tuition.toLocaleString()} {tuitionData.currency || 'CAD'}
                 </span>
               </div>
             )}
@@ -210,7 +211,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                   <div className="data-row">
                     <span className="dk">Total Cost</span>
                     <span className="dv accent">
-                      ${tuitionData.total_tuition.toLocaleString()} {tuitionData.currency || 'USD'}
+                      ${tuitionData.total_tuition.toLocaleString()} {tuitionData.currency || 'CAD'}
                     </span>
                   </div>
                 )}
@@ -243,13 +244,25 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
           </div>
 
           <div className="section-grid">
-            {admissionReqs && (
+            {admissionReqs && (admissionReqs.gpa_minimum || admissionReqs.gpa_average || admissionReqs.gmat_average || admissionReqs.gre_average || admissionReqs.work_exp_years_avg || admissionReqs.work_exp_years_min || admissionReqs.gmat_gre_required) && (
               <div className="data-section">
                 <h2 className="data-section-title">Admission Stats</h2>
+                {admissionReqs.gpa_minimum && (
+                  <div className="data-row">
+                    <span className="dk">Minimum GPA</span>
+                    <span className="dv">{admissionReqs.gpa_minimum}</span>
+                  </div>
+                )}
                 {admissionReqs.gpa_average && (
                   <div className="data-row">
                     <span className="dk">Average GPA</span>
                     <span className="dv">{admissionReqs.gpa_average}</span>
+                  </div>
+                )}
+                {admissionReqs.gmat_gre_required && (
+                  <div className="data-row">
+                    <span className="dk">GMAT/GRE</span>
+                    <span className="dv" style={{textTransform: 'capitalize'}}>{admissionReqs.gmat_gre_required.replace('_', ' ')}</span>
                   </div>
                 )}
                 {admissionReqs.gmat_average && (
@@ -264,6 +277,12 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                     <span className="dv">{admissionReqs.gre_average}</span>
                   </div>
                 )}
+                {admissionReqs.work_exp_years_min != null && (
+                  <div className="data-row">
+                    <span className="dk">Min Work Experience</span>
+                    <span className="dv">{admissionReqs.work_exp_years_min} year{admissionReqs.work_exp_years_min !== 1 ? 's' : ''}</span>
+                  </div>
+                )}
                 {admissionReqs.work_exp_years_avg && (
                   <div className="data-row">
                     <span className="dk">Avg Work Experience</span>
@@ -273,46 +292,28 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
               </div>
             )}
 
-            {admissionReqs && (
+            {(admissionReqs && (admissionReqs.english_test_required || admissionReqs.english_min_score || admissionReqs.lor_count || admissionReqs.sop_required || admissionReqs.other_requirements)) || program.admissions_url ? (
               <div className="data-section">
                 <h2 className="data-section-title">Application Requirements</h2>
-                {admissionReqs.gpa_minimum && (
-                  <div className="data-row">
-                    <span className="dk">Minimum GPA</span>
-                    <span className="dv">{admissionReqs.gpa_minimum}</span>
-                  </div>
-                )}
-                {admissionReqs.gmat_gre_required && (
-                  <div className="data-row">
-                    <span className="dk">GMAT/GRE</span>
-                    <span className="dv">Required</span>
-                  </div>
-                )}
-                {admissionReqs.work_exp_years_min && (
-                  <div className="data-row">
-                    <span className="dk">Min Work Exp</span>
-                    <span className="dv">{admissionReqs.work_exp_years_min} years</span>
-                  </div>
-                )}
-                {admissionReqs.english_test_required && (
+                {admissionReqs?.english_test_required && (
                   <div className="data-row">
                     <span className="dk">English Test</span>
                     <span className="dv">{admissionReqs.english_test_types || 'TOEFL/IELTS'}</span>
                   </div>
                 )}
-                {admissionReqs.english_min_score && (
+                {admissionReqs?.english_min_score && (
                   <div className="data-row">
                     <span className="dk">Min Score</span>
                     <span className="dv">{admissionReqs.english_min_score}</span>
                   </div>
                 )}
-                {admissionReqs.lor_count && (
+                {admissionReqs?.lor_count && (
                   <div className="data-row">
                     <span className="dk">Letters of Rec</span>
                     <span className="dv">{admissionReqs.lor_count}</span>
                   </div>
                 )}
-                {admissionReqs.sop_required && (
+                {admissionReqs?.sop_required && (
                   <div className="data-row">
                     <span className="dk">Statement of Purpose</span>
                     <span className="dv">
@@ -320,14 +321,27 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                     </span>
                   </div>
                 )}
-                {admissionReqs.other_requirements && (
+                {admissionReqs?.other_requirements && (
                   <div className="data-row">
                     <span className="dk">Other</span>
                     <span className="dv">{admissionReqs.other_requirements}</span>
                   </div>
                 )}
+                {program.admissions_url && (
+                  <div style={{marginTop: '0.75rem'}}>
+                    <a
+                      href={program.admissions_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="advisor-link"
+                      style={{fontSize: '0.875rem'}}
+                    >
+                      View Full Requirements →
+                    </a>
+                  </div>
+                )}
               </div>
-            )}
+            ) : null}
           </div>
 
           {(advisors.length > 0 || program.admissions_url) && (
@@ -456,7 +470,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                   <div className="advisor-phone">
                     {program.schools.city}, {program.schools.state_province}
                     {' • '}
-                    {program.schools.country === 'CA' ? 'Canada' : program.schools.country}
+                    Canada
                   </div>
                 </div>
               </div>
@@ -478,11 +492,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
               {program.degree_type && <span className="ptag">{program.degree_type}</span>}
               {program.program_levels?.name && <span className="ptag">{program.program_levels.name}</span>}
               {program.format && <span className="ptag">{program.format}</span>}
-              {program.schools.country && (
-                <span className="ptag">
-                  {program.schools.country === 'CA' ? 'Canada' : program.schools.country}
-                </span>
-              )}
+              <span className="ptag">Canada</span>
               {program.schools.state_province && (
                 <span className="ptag">{program.schools.state_province}</span>
               )}

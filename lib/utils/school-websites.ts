@@ -71,27 +71,6 @@ export const SCHOOL_WEBSITES: Record<string, string> = {
   'St. Thomas University': 'https://www.stu.ca',
   'Memorial University of Newfoundland': 'https://www.mun.ca',
   'University of Prince Edward Island': 'https://www.upei.ca',
-
-  // US Universities
-  'Harvard University': 'https://www.harvard.edu',
-  'Yale University': 'https://www.yale.edu',
-  'Princeton University': 'https://www.princeton.edu',
-  'Columbia University': 'https://www.columbia.edu',
-  'University of Pennsylvania': 'https://www.upenn.edu',
-  'Cornell University': 'https://www.cornell.edu',
-  'Stanford University': 'https://www.stanford.edu',
-  'Massachusetts Institute of Technology': 'https://www.mit.edu',
-  'Carnegie Mellon University': 'https://www.cmu.edu',
-  'Duke University': 'https://duke.edu',
-  'Northwestern University': 'https://www.northwestern.edu',
-  'University of Chicago': 'https://www.uchicago.edu',
-  'University of California-Berkeley': 'https://www.berkeley.edu',
-  'University of California-Los Angeles': 'https://www.ucla.edu',
-  'University of Michigan-Ann Arbor': 'https://umich.edu',
-  'University of Washington-Seattle Campus': 'https://www.washington.edu',
-  'University of Texas at Austin': 'https://www.utexas.edu',
-  'University of Illinois Urbana-Champaign': 'https://illinois.edu',
-  'Georgia Institute of Technology': 'https://www.gatech.edu',
 }
 
 /**

@@ -30,7 +30,7 @@ CREATE TABLE schools (
   website TEXT,
   city TEXT,
   state_province TEXT,
-  country TEXT CHECK (country IN ('US', 'CA')),
+  country TEXT CHECK (country IN ('CA')),
   accreditation TEXT,
   logo_url TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -52,7 +52,7 @@ CREATE TABLE programs (
   duration_semesters INTEGER CHECK (duration_semesters > 0),
   credit_hours INTEGER CHECK (credit_hours > 0),
   admissions_url TEXT,
-  data_source TEXT CHECK (data_source IN ('manual', 'ipeds', 'scraped', 'user_correction')),
+  data_source TEXT CHECK (data_source IN ('manual', 'scraped', 'user_correction')),
   last_verified_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   is_published BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
@@ -80,7 +80,7 @@ CREATE TABLE tuition (
   per_semester_note TEXT,
   total_tuition DECIMAL(10, 2) CHECK (total_tuition >= 0),
   fees_per_semester DECIMAL(10, 2) CHECK (fees_per_semester >= 0),
-  currency TEXT CHECK (currency IN ('USD', 'CAD')) DEFAULT 'USD',
+  currency TEXT CHECK (currency IN ('CAD')) DEFAULT 'CAD',
   academic_year TEXT,
   last_verified_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   source_url TEXT,
@@ -161,7 +161,7 @@ CREATE TABLE data_change_log (
   field_name TEXT NOT NULL,
   old_value TEXT,
   new_value TEXT,
-  change_source TEXT CHECK (change_source IN ('admin_manual', 'ipeds_import', 'scraper_update', 'user_correction', 'user_flag')),
+  change_source TEXT CHECK (change_source IN ('admin_manual', 'scraper_update', 'user_correction', 'user_flag')),
   changed_by_user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
   changed_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -343,42 +343,42 @@ CREATE INDEX data_change_log_changed_at_idx ON data_change_log(changed_at);
 -- Insert a sample school
 INSERT INTO schools (name, slug, website, city, state_province, country, accreditation)
 VALUES (
-  'Stanford Graduate School of Business',
-  'stanford-gsb',
-  'https://www.gsb.stanford.edu',
-  'Stanford',
+  'University of British Columbia',
+  'university-of-british-columbia',
+  'https://www.ubc.ca',
+  'Vancouver',
+  'BC',
   'CA',
-  'US',
-  'AACSB'
+  'U15'
 );
 
 -- Get the school ID for the sample program
 DO $$
 DECLARE
-  stanford_id UUID;
+  ubc_id UUID;
   graduate_level_id UUID;
   sample_program_id UUID;
 BEGIN
-  SELECT id INTO stanford_id FROM schools WHERE slug = 'stanford-gsb';
+  SELECT id INTO ubc_id FROM schools WHERE slug = 'university-of-british-columbia';
   SELECT id INTO graduate_level_id FROM program_levels WHERE name = 'graduate';
 
-  -- Insert a sample MBA program
+  -- Insert a sample MSc program
   INSERT INTO programs (
     school_id, level_id, name, slug, description, degree_type, format,
     duration_months, duration_semesters, credit_hours, admissions_url,
     data_source, is_published
   ) VALUES (
-    stanford_id,
+    ubc_id,
     graduate_level_id,
-    'Master of Business Administration',
-    'mba-full-time',
-    'Stanford GSB''s MBA program is a two-year full-time program that develops leaders who can create positive impact in business and society.',
-    'MBA',
+    'Master of Science in Computer Science',
+    'msc-computer-science',
+    'The UBC Computer Science MSc program offers research-intensive graduate training in all areas of computer science.',
+    'MSc',
     'full-time',
     24,
     4,
-    70,
-    'https://www.gsb.stanford.edu/programs/mba',
+    30,
+    'https://www.grad.ubc.ca/prospective-students/graduate-degree-programs/master-of-science-computer-science',
     'manual',
     true
   ) RETURNING id INTO sample_program_id;
@@ -389,26 +389,24 @@ BEGIN
     fees_per_semester, currency, academic_year, source_url
   ) VALUES (
     sample_program_id,
-    39000,
-    39000,
-    78000,
-    1500,
-    'USD',
+    2870,
+    2870,
+    5740,
+    500,
+    'CAD',
     '2025-2026',
-    'https://www.gsb.stanford.edu/programs/mba/admission/tuition-financial-aid'
+    'https://www.grad.ubc.ca/prospective-students/tuition-fees-cost-living'
   );
 
   -- Insert sample admission requirements
   INSERT INTO admission_requirements (
-    program_id, gpa_average, gmat_gre_required, gmat_average,
-    work_exp_years_avg, lor_count, sop_required, english_test_required
+    program_id, gpa_average, gmat_gre_required,
+    lor_count, sop_required, english_test_required
   ) VALUES (
     sample_program_id,
-    3.7,
-    'optional',
-    730,
-    4,
-    2,
+    3.3,
+    'not_accepted',
+    3,
     true,
     'required'
   );
@@ -418,11 +416,11 @@ BEGIN
     program_id, name, title, role_type, email, office_hours
   ) VALUES (
     sample_program_id,
-    'MBA Admissions Office',
-    'Admissions Team',
+    'CS Graduate Admissions',
+    'Graduate Program Coordinator',
     'admissions_office',
-    'mba-admissions@gsb.stanford.edu',
-    'Monday-Friday 9am-5pm PST'
+    'grad-info@cs.ubc.ca',
+    'Monday-Friday 9am-4pm PST'
   );
 END $$;
 

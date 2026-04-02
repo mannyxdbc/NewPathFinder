@@ -13,7 +13,7 @@ export default function Footer() {
           <p className="footer-brand-desc">
             Graduate program research made simple. Compare programs side by side with verified tuition, admissions data, and advisor contacts.
           </p>
-          <p className="footer-brand-sub">US + Canada · MVP</p>
+          <p className="footer-brand-sub">Canada · MVP</p>
         </div>
 
         {/* Quick Links */}

@@ -44,15 +44,6 @@ async function checkCoverage() {
     console.log('\n✅ Total Canadian programs:', canadianPrograms)
   }
 
-  // US programs for comparison
-  const { data: usSchools } = await supabase.from('schools').select('id').eq('country', 'US')
-  if (usSchools && usSchools.length > 0) {
-    const { count: usPrograms } = await supabase
-      .from('programs')
-      .select('*', { count: 'exact', head: true })
-      .in('school_id', usSchools.map(s => s.id))
-    console.log('\n🇺🇸 Total US programs:', usPrograms)
-  }
 }
 
 checkCoverage()
