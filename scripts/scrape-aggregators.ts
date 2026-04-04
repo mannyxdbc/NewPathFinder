@@ -37,6 +37,7 @@ const maxPerCollege = parseInt(getArg('--max') || '500', 10)
 // Algolia config for Ontario Colleges
 // ---------------------------------------------------------------------------
 const ALGOLIA_APP_ID = '6C7TQDV5UT'
+// Public search-only key (Algolia's architecture requires this to be client-side; it's read-only and rate-limited)
 const ALGOLIA_API_KEY = '100061233bd021c01dd3a146225e2155'
 const ALGOLIA_INDEX = 'prod_ontcol_program_intakes'
 
@@ -161,8 +162,12 @@ async function queryAlgolia(
     },
   )
 
+  if (!resp.ok) {
+    console.log(`  ✗ Algolia error: ${resp.status} ${resp.statusText}`)
+    return { hits: [], nbHits: 0, nbPages: 0 }
+  }
   const data = await resp.json()
-  return data.results[0]
+  return data.results?.[0] ?? { hits: [], nbHits: 0, nbPages: 0 }
 }
 
 // ---------------------------------------------------------------------------
@@ -188,6 +193,8 @@ function deduplicatePrograms(hits: AlgoliaHit[]): UniqueProgram[] {
       } else if (unit.includes('week')) {
         durationMonths = Math.round(durationSemesters / 4.33)
       }
+      // Schema requires duration_months > 0; null out zeroes
+      if (durationMonths !== null && durationMonths < 1) durationMonths = null
 
       map.set(key, {
         title: hit.ProgramTitle,

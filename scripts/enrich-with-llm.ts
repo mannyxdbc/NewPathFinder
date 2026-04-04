@@ -143,6 +143,7 @@ async function extractWithLLM(
   pageText: string,
   programName: string,
   schoolName: string,
+  retries = 0,
 ): Promise<ExtractedData | null> {
   try {
     const response = await anthropic.messages.create({
@@ -159,9 +160,10 @@ async function extractWithLLM(
 
     const text = response.content[0].type === 'text' ? response.content[0].text : ''
 
-    // Parse JSON — handle markdown fences if model adds them
-    const jsonStr = text.replace(/^```json?\n?/m, '').replace(/\n?```$/m, '').trim()
-    const data = JSON.parse(jsonStr) as ExtractedData
+    // Parse JSON — extract first {...} block, handling markdown fences or surrounding text
+    const jsonMatch = text.match(/\{[\s\S]*\}/)
+    if (!jsonMatch) return null
+    const data = JSON.parse(jsonMatch[0]) as ExtractedData
 
     // Validate basic sanity
     if (data.tuition_domestic && (data.tuition_domestic < 100 || data.tuition_domestic > 200000)) {
@@ -176,11 +178,11 @@ async function extractWithLLM(
 
     return data
   } catch (err: any) {
-    if (err?.status === 429) {
-      // Rate limited — wait and retry
-      console.log(' [rate-limited, waiting 30s]')
+    if (err?.status === 429 && retries < 3) {
+      // Rate limited — wait and retry (max 3 attempts)
+      console.log(` [rate-limited, retry ${retries + 1}/3, waiting 30s]`)
       await sleep(30000)
-      return extractWithLLM(pageText, programName, schoolName)
+      return extractWithLLM(pageText, programName, schoolName, retries + 1)
     }
     console.log(`\n    ✗ LLM error: ${err?.message || err?.status || err}`)
     return null
@@ -264,12 +266,18 @@ async function upsertData(
     if (!error) result.duration = true
   }
 
-  // Description
+  // Description — only update if program has no existing description
   if (data.description && data.description.length > 30) {
-    const { error } = await supabase.from('programs')
-      .update({ description: data.description })
+    const { data: existing } = await supabase.from('programs')
+      .select('description')
       .eq('id', programId)
-    if (!error) result.description = true
+      .single()
+    if (!existing?.description) {
+      const { error } = await supabase.from('programs')
+        .update({ description: data.description })
+        .eq('id', programId)
+      if (!error) result.description = true
+    }
   }
 
   return result
@@ -304,6 +312,7 @@ async function main() {
 
   // Launch browser
   const browser = await chromium.launch({ headless: true })
+  try {
   const context = await browser.newContext({
     userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     locale: 'en-CA',
@@ -422,8 +431,6 @@ async function main() {
     console.log()
   }
 
-  await browser.close()
-
   console.log('\n============================================================')
   console.log('📊 Summary:')
   console.log(`  Programs processed: ${totalStats.processed}`)
@@ -436,6 +443,10 @@ async function main() {
 
   if (!applyMode) {
     console.log('\n💡 Run with --apply to write to Supabase.')
+  }
+
+  } finally {
+    await browser.close()
   }
 }
 
