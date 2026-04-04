@@ -45,6 +45,7 @@
   },
   "homepage": "https://github.com/Mannnny/NewPathFinder#readme",
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.82.0",
     "@mendable/firecrawl-js": "^4.18.0",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.99.0",

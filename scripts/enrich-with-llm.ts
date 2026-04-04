@@ -1,0 +1,442 @@
+#!/usr/bin/env tsx
+
+/**
+ * LLM-powered program enrichment using Claude + Playwright.
+ *
+ * For each program missing tuition or requirements, fetches the college
+ * program page with Playwright, sends the page text to Claude, and gets
+ * back structured JSON with tuition, requirements, and duration.
+ *
+ * Much more accurate than regex — Claude understands varied page layouts,
+ * tables, accordions, and natural language requirements.
+ *
+ * Cost: ~$0.01-0.03 per program (using Haiku for cost efficiency).
+ *
+ * Usage:
+ *   npx tsx scripts/enrich-with-llm.ts                          # dry-run
+ *   npx tsx scripts/enrich-with-llm.ts --apply                  # write to Supabase
+ *   npx tsx scripts/enrich-with-llm.ts --school "BCIT"          # single school
+ *   npx tsx scripts/enrich-with-llm.ts --province ON            # by province
+ *   npx tsx scripts/enrich-with-llm.ts --max 20                 # max per school
+ *   npx tsx scripts/enrich-with-llm.ts --missing tuition        # only missing tuition
+ *   npx tsx scripts/enrich-with-llm.ts --missing requirements   # only missing requirements
+ *   npx tsx scripts/enrich-with-llm.ts --model sonnet           # use Sonnet instead of Haiku
+ */
+
+import dotenv from 'dotenv'
+dotenv.config({ path: '.env.local' })
+
+import Anthropic from '@anthropic-ai/sdk'
+import { chromium, Page } from 'playwright'
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+const supabase = createClient(supabaseUrl, supabaseKey)
+
+const anthropicApiKey = process.env.ANTHROPIC_API_KEY
+if (!anthropicApiKey) {
+  console.error('❌ ANTHROPIC_API_KEY not found in .env.local')
+  console.error('   Add it: echo "ANTHROPIC_API_KEY=sk-ant-..." >> .env.local')
+  process.exit(1)
+}
+const anthropic = new Anthropic({ apiKey: anthropicApiKey })
+
+const args = process.argv.slice(2)
+function getArg(flag: string): string | undefined {
+  const idx = args.indexOf(flag)
+  return idx !== -1 && idx + 1 < args.length ? args[idx + 1] : undefined
+}
+
+const applyMode = args.includes('--apply')
+const provinceFilter = getArg('--province')?.split(',')
+const schoolFilter = getArg('--school')
+const maxPerSchool = parseInt(getArg('--max') || '30', 10)
+const missingFilter = getArg('--missing') // 'tuition', 'requirements', or both
+const modelChoice = getArg('--model') || 'haiku'
+
+const MODEL_MAP: Record<string, string> = {
+  haiku: 'claude-haiku-4-5-20251001',
+  sonnet: 'claude-sonnet-4-5-20250514',
+}
+const modelId = MODEL_MAP[modelChoice] || MODEL_MAP.haiku
+
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+
+// ---------------------------------------------------------------------------
+// Extraction prompt
+// ---------------------------------------------------------------------------
+const EXTRACTION_PROMPT = `You are extracting structured program information from a Canadian college/university program page. Extract ONLY what is explicitly stated on the page — do not guess or infer.
+
+Return a JSON object with these fields (use null for anything not found):
+
+{
+  "tuition_domestic": <number|null>,       // Annual or total domestic tuition in CAD (just the number, no $ sign)
+  "tuition_international": <number|null>,  // Annual or total international tuition in CAD
+  "tuition_per_semester": <number|null>,   // Per-semester tuition if listed that way
+  "tuition_notes": <string|null>,          // Any important tuition context (e.g., "per semester", "Year 1 only", "does not include fees")
+  "gpa_minimum": <number|null>,            // Minimum GPA on 4.0 scale. Convert if needed: 65%→2.0, 70%→2.7, 75%→3.0, 80%→3.5, 85%→3.7, 90%→4.0
+  "english_tests": <string[]|null>,        // English proficiency tests accepted (e.g., ["IELTS", "TOEFL", "Duolingo"])
+  "ielts_min": <number|null>,              // Minimum IELTS overall band score
+  "toefl_min": <number|null>,              // Minimum TOEFL iBT score
+  "required_courses": <string[]|null>,     // High school or prerequisite courses (e.g., ["Grade 12 English", "Grade 12 Math"])
+  "other_requirements": <string[]|null>,   // Other requirements (e.g., ["Portfolio", "Criminal record check", "First Aid certificate"])
+  "duration_months": <number|null>,        // Program duration in months
+  "duration_semesters": <number|null>,     // Program duration in semesters
+  "description": <string|null>,            // 1-3 sentence program description (only if clearly present, skip navigation/boilerplate)
+  "format": <string|null>                  // "full-time", "part-time", "online", or "hybrid"
+}
+
+Important:
+- Dollar amounts should be numbers only (e.g., 5400.00 not "$5,400.00")
+- For GPA, convert percentages to 4.0 scale using the mapping above
+- If multiple tuition amounts exist (Year 1, Year 2), use the first year / lowest
+- If tuition is listed per semester, put it in tuition_per_semester AND calculate approximate annual (x2) in tuition_domestic
+- Return ONLY the JSON object, no markdown fences or explanation`
+
+// ---------------------------------------------------------------------------
+// Fetch page text with Playwright
+// ---------------------------------------------------------------------------
+async function fetchPageText(page: Page, url: string): Promise<string | null> {
+  try {
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 25000 })
+  } catch {
+    try {
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 12000 })
+      await sleep(3000)
+    } catch {
+      return null
+    }
+  }
+
+  // Remove noise elements and get text
+  const text = await page.evaluate(() => {
+    const removeSelectors = 'nav, header, footer, .nav, .header, .footer, [role="navigation"], script, style, noscript, .cookie-banner, .chat-widget'
+    document.querySelectorAll(removeSelectors).forEach(el => el.remove())
+    return (document.body?.innerText || '').slice(0, 12000) // Limit to ~12k chars to control costs
+  })
+
+  return text && text.length > 100 ? text : null
+}
+
+// ---------------------------------------------------------------------------
+// Extract structured data via Claude
+// ---------------------------------------------------------------------------
+interface ExtractedData {
+  tuition_domestic: number | null
+  tuition_international: number | null
+  tuition_per_semester: number | null
+  tuition_notes: string | null
+  gpa_minimum: number | null
+  english_tests: string[] | null
+  ielts_min: number | null
+  toefl_min: number | null
+  required_courses: string[] | null
+  other_requirements: string[] | null
+  duration_months: number | null
+  duration_semesters: number | null
+  description: string | null
+  format: string | null
+}
+
+async function extractWithLLM(
+  pageText: string,
+  programName: string,
+  schoolName: string,
+): Promise<ExtractedData | null> {
+  try {
+    const response = await anthropic.messages.create({
+      model: modelId,
+      max_tokens: 1024,
+      messages: [
+        {
+          role: 'user',
+          content: `Program: "${programName}" at ${schoolName}\n\nPage content:\n${pageText}`,
+        },
+      ],
+      system: EXTRACTION_PROMPT,
+    })
+
+    const text = response.content[0].type === 'text' ? response.content[0].text : ''
+
+    // Parse JSON — handle markdown fences if model adds them
+    const jsonStr = text.replace(/^```json?\n?/m, '').replace(/\n?```$/m, '').trim()
+    const data = JSON.parse(jsonStr) as ExtractedData
+
+    // Validate basic sanity
+    if (data.tuition_domestic && (data.tuition_domestic < 100 || data.tuition_domestic > 200000)) {
+      data.tuition_domestic = null
+    }
+    if (data.tuition_international && (data.tuition_international < 100 || data.tuition_international > 200000)) {
+      data.tuition_international = null
+    }
+    if (data.gpa_minimum && (data.gpa_minimum < 0 || data.gpa_minimum > 4.0)) {
+      data.gpa_minimum = null
+    }
+
+    return data
+  } catch (err: any) {
+    if (err?.status === 429) {
+      // Rate limited — wait and retry
+      console.log(' [rate-limited, waiting 30s]')
+      await sleep(30000)
+      return extractWithLLM(pageText, programName, schoolName)
+    }
+    console.log(`\n    ✗ LLM error: ${err?.message || err?.status || err}`)
+    return null
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Upsert to Supabase
+// ---------------------------------------------------------------------------
+async function upsertData(
+  programId: string,
+  data: ExtractedData,
+  sourceUrl: string,
+): Promise<{ tuition: boolean; requirements: boolean; duration: boolean; description: boolean }> {
+  const result = { tuition: false, requirements: false, duration: false, description: false }
+
+  // Tuition
+  const hasTuition = data.tuition_domestic || data.tuition_international || data.tuition_per_semester
+  if (hasTuition) {
+    const totalTuition = data.tuition_domestic || data.tuition_international ||
+      (data.tuition_per_semester ? data.tuition_per_semester * 2 : null)
+
+    const tuitionData: Record<string, any> = {
+      program_id: programId,
+      currency: 'CAD',
+      academic_year: '2025-2026',
+      source_url: sourceUrl,
+      last_verified_at: new Date().toISOString(),
+    }
+    if (totalTuition) tuitionData.total_tuition = totalTuition
+    if (data.tuition_per_semester) {
+      tuitionData.semester_1_tuition = data.tuition_per_semester
+      tuitionData.per_semester_note = data.tuition_notes || null
+    }
+
+    const { error } = await supabase.from('tuition').upsert(tuitionData, { onConflict: 'program_id' })
+    if (!error) result.tuition = true
+  }
+
+  // Admission requirements
+  const hasReqs = data.gpa_minimum || data.english_tests?.length || data.required_courses?.length || data.other_requirements?.length
+  if (hasReqs) {
+    const reqData: Record<string, any> = {
+      program_id: programId,
+      last_verified_at: new Date().toISOString(),
+    }
+
+    if (data.gpa_minimum) reqData.gpa_minimum = data.gpa_minimum
+
+    if (data.english_tests?.length) {
+      reqData.english_test_required = 'required'
+      reqData.english_test_types = data.english_tests.join(', ')
+      if (data.ielts_min || data.toefl_min) {
+        reqData.english_min_score = data.toefl_min || (data.ielts_min ? data.ielts_min : null)
+      }
+    }
+
+    const otherParts: string[] = []
+    if (data.required_courses?.length) {
+      otherParts.push('Prerequisites: ' + data.required_courses.join(', '))
+    }
+    if (data.other_requirements?.length) {
+      otherParts.push(...data.other_requirements)
+    }
+    if (otherParts.length > 0) {
+      reqData.other_requirements = otherParts.join('\n').slice(0, 2000)
+    }
+
+    const { error } = await supabase.from('admission_requirements').upsert(reqData, { onConflict: 'program_id' })
+    if (!error) result.requirements = true
+  }
+
+  // Duration — update program directly
+  if (data.duration_months || data.duration_semesters) {
+    const updates: Record<string, any> = {}
+    if (data.duration_months) updates.duration_months = data.duration_months
+    if (data.duration_semesters) updates.duration_semesters = data.duration_semesters
+    if (data.format) updates.format = data.format
+
+    const { error } = await supabase.from('programs').update(updates).eq('id', programId)
+    if (!error) result.duration = true
+  }
+
+  // Description
+  if (data.description && data.description.length > 30) {
+    const { error } = await supabase.from('programs')
+      .update({ description: data.description })
+      .eq('id', programId)
+    if (!error) result.description = true
+  }
+
+  return result
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+async function main() {
+  console.log('🧠 ScholarPath — LLM-Powered Enrichment\n')
+  console.log(`  MODE: ${applyMode ? 'APPLY' : 'DRY-RUN'}`)
+  console.log(`  Model: ${modelId}`)
+  if (schoolFilter) console.log(`  School: ${schoolFilter}`)
+  if (provinceFilter) console.log(`  Province filter: not available (no province column)`)
+  if (missingFilter) console.log(`  Missing: ${missingFilter}`)
+  console.log(`  Max per school: ${maxPerSchool}`)
+  console.log('============================================================\n')
+
+  // Load schools
+  const { data: schools } = await supabase.from('schools').select('id, name')
+
+  if (!schools || schools.length === 0) {
+    console.log('No schools found.')
+    return
+  }
+
+  const filteredSchools = schools.filter(s =>
+    !schoolFilter || s.name.toLowerCase().includes(schoolFilter.toLowerCase())
+  )
+
+  console.log(`  Schools to process: ${filteredSchools.length}\n`)
+
+  // Launch browser
+  const browser = await chromium.launch({ headless: true })
+  const context = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    locale: 'en-CA',
+  })
+  const page = await context.newPage()
+
+  let totalStats = { processed: 0, tuition: 0, requirements: 0, duration: 0, description: 0, skipped: 0, failed: 0 }
+  let totalCost = 0
+
+  for (const school of filteredSchools) {
+    // Get programs missing data for this school
+    let progQuery = supabase
+      .from('programs')
+      .select(`
+        id, name, slug, description, duration_months, admissions_url,
+        tuition!left(program_id, total_tuition),
+        admission_requirements!left(program_id, gpa_minimum, other_requirements)
+      `)
+      .eq('school_id', school.id)
+      .not('admissions_url', 'is', null)
+
+    const { data: programs } = await progQuery
+
+    if (!programs || programs.length === 0) continue
+
+    // Filter to programs with real URLs (>40 chars) missing data
+    const needsEnrichment = programs.filter(p => {
+      const url = p.admissions_url || ''
+      if (url.length < 40) return false // skip domain-only URLs
+
+      const hasTuition = p.tuition && (p.tuition as any).total_tuition
+      const hasReqs = p.admission_requirements &&
+        ((p.admission_requirements as any).gpa_minimum || (p.admission_requirements as any).other_requirements)
+
+      if (missingFilter === 'tuition') return !hasTuition
+      if (missingFilter === 'requirements') return !hasReqs
+      return !hasTuition || !hasReqs
+    })
+
+    if (needsEnrichment.length === 0) continue
+
+    const toProcess = needsEnrichment.slice(0, maxPerSchool)
+    console.log(`📋 ${school.name} — ${toProcess.length}/${needsEnrichment.length} programs`)
+
+    for (const prog of toProcess) {
+      const url = prog.admissions_url
+      if (!url) {
+        totalStats.skipped++
+        continue
+      }
+
+      // Fetch page text
+      const pageText = await fetchPageText(page, url)
+      if (!pageText) {
+        if (totalStats.failed < 5) console.log(`\n    ✗ No content from: ${url}`)
+        process.stdout.write('x')
+        totalStats.failed++
+        continue
+      }
+
+      // Extract with LLM
+      const extracted = await extractWithLLM(pageText, prog.name, school.name)
+      if (!extracted) {
+        console.log(`\n    ✗ LLM extraction failed for: ${prog.name}`)
+        process.stdout.write('x')
+        totalStats.failed++
+        continue
+      }
+
+      // Estimate cost (rough: ~2k input tokens + 500 output tokens for Haiku)
+      const inputTokens = Math.ceil(pageText.length / 4) + 200 // prompt overhead
+      const outputTokens = 500
+      if (modelChoice === 'haiku') {
+        totalCost += (inputTokens * 0.80 + outputTokens * 4.00) / 1_000_000
+      } else {
+        totalCost += (inputTokens * 3.00 + outputTokens * 15.00) / 1_000_000
+      }
+
+      totalStats.processed++
+
+      const hasData = extracted.tuition_domestic || extracted.tuition_international ||
+        extracted.gpa_minimum || extracted.english_tests?.length ||
+        extracted.required_courses?.length || extracted.other_requirements?.length
+
+      if (!hasData && !extracted.duration_months && !extracted.description) {
+        process.stdout.write('-')
+        continue
+      }
+
+      if (applyMode) {
+        const result = await upsertData(prog.id, extracted, url)
+        if (result.tuition) totalStats.tuition++
+        if (result.requirements) totalStats.requirements++
+        if (result.duration) totalStats.duration++
+        if (result.description) totalStats.description++
+        process.stdout.write('.')
+      } else {
+        // Dry-run: show sample output
+        process.stdout.write('.')
+        if (totalStats.processed <= 5) {
+          console.log(`\n    ${prog.name}:`)
+          if (extracted.tuition_domestic) console.log(`      Tuition: $${extracted.tuition_domestic}`)
+          if (extracted.tuition_international) console.log(`      Intl: $${extracted.tuition_international}`)
+          if (extracted.gpa_minimum) console.log(`      GPA: ${extracted.gpa_minimum}`)
+          if (extracted.english_tests?.length) console.log(`      English: ${extracted.english_tests.join(', ')}`)
+          if (extracted.required_courses?.length) console.log(`      Prereqs: ${extracted.required_courses.join(', ')}`)
+          if (extracted.other_requirements?.length) console.log(`      Other: ${extracted.other_requirements.join(', ')}`)
+          if (extracted.duration_months) console.log(`      Duration: ${extracted.duration_months} months`)
+        }
+      }
+
+      // Small delay between API calls to be respectful
+      await sleep(500)
+    }
+
+    console.log()
+  }
+
+  await browser.close()
+
+  console.log('\n============================================================')
+  console.log('📊 Summary:')
+  console.log(`  Programs processed: ${totalStats.processed}`)
+  console.log(`  Tuition extracted: ${totalStats.tuition}`)
+  console.log(`  Requirements extracted: ${totalStats.requirements}`)
+  console.log(`  Duration extracted: ${totalStats.duration}`)
+  console.log(`  Descriptions extracted: ${totalStats.description}`)
+  console.log(`  Failed/no URL: ${totalStats.failed + totalStats.skipped}`)
+  console.log(`  Estimated cost: $${totalCost.toFixed(2)}`)
+
+  if (!applyMode) {
+    console.log('\n💡 Run with --apply to write to Supabase.')
+  }
+}
+
+main().catch(console.error)
