@@ -54,6 +54,19 @@ const schoolFilter = getArg('--school')
 const maxPerSchool = parseInt(getArg('--max') || '30', 10)
 const missingFilter = getArg('--missing') // 'tuition', 'requirements', or both
 const modelChoice = getArg('--model') || 'haiku'
+const universitiesCohort = args.includes('--universities')
+const excludeUnpublished = args.includes('--exclude-unpublished') || universitiesCohort
+
+const UNIVERSITY_COHORT = [
+  'University of Calgary',
+  'University of Waterloo',
+  'University of Toronto',
+  'Simon Fraser University',
+  'University of Windsor',
+  'Toronto Metropolitan University',
+  'Dalhousie University',
+  'University of Saskatchewan',
+]
 
 const MODEL_MAP: Record<string, string> = {
   haiku: 'claude-haiku-4-5-20251001',
@@ -97,6 +110,8 @@ Important:
 // ---------------------------------------------------------------------------
 // Fetch page text with Playwright
 // ---------------------------------------------------------------------------
+const INNERTEXT_CAP = 25000 // raised from 12k — too much tuition content was getting truncated
+
 async function fetchPageText(page: Page, url: string): Promise<string | null> {
   try {
     await page.goto(url, { waitUntil: 'networkidle', timeout: 25000 })
@@ -110,13 +125,119 @@ async function fetchPageText(page: Page, url: string): Promise<string | null> {
   }
 
   // Remove noise elements and get text
-  const text = await page.evaluate(() => {
+  const text = await page.evaluate((cap: number) => {
     const removeSelectors = 'nav, header, footer, .nav, .header, .footer, [role="navigation"], script, style, noscript, .cookie-banner, .chat-widget'
     document.querySelectorAll(removeSelectors).forEach(el => el.remove())
-    return (document.body?.innerText || '').slice(0, 12000) // Limit to ~12k chars to control costs
-  })
+    return (document.body?.innerText || '').slice(0, cap)
+  }, INNERTEXT_CAP)
 
   return text && text.length > 100 ? text : null
+}
+
+// ---------------------------------------------------------------------------
+// 2-hop tuition/fees link fetch
+// ---------------------------------------------------------------------------
+function registeredDomain(host: string): string {
+  // Best-effort "registered domain" — last 2 labels, or last 3 for known ccTLD SLDs.
+  const parts = host.toLowerCase().split('.')
+  if (parts.length <= 2) return host.toLowerCase()
+  const slds = new Set(['co', 'ac', 'edu', 'gov', 'org', 'net', 'on', 'bc', 'ab', 'qc'])
+  if (parts.length >= 3 && slds.has(parts[parts.length - 2])) {
+    return parts.slice(-3).join('.')
+  }
+  return parts.slice(-2).join('.')
+}
+
+function sameSiteOrSameRegistered(a: string, b: string): boolean {
+  try {
+    const ha = new URL(a).hostname
+    const hb = new URL(b).hostname
+    if (ha === hb) return true
+    return registeredDomain(ha) === registeredDomain(hb)
+  } catch {
+    return false
+  }
+}
+
+/** Find a tuition/fees/cost link on the current page and return absolute URL or null. */
+async function findTuitionLink(page: Page, baseUrl: string): Promise<string | null> {
+  try {
+    const link = await page.evaluate(() => {
+      const anchors = Array.from(document.querySelectorAll('a')) as HTMLAnchorElement[]
+      const re = /tuition|fees|cost/i
+      for (const a of anchors) {
+        const href = a.getAttribute('href') || ''
+        if (!href) continue
+        if (/^(mailto:|javascript:|#)/i.test(href.trim())) continue
+        if (href.trim().startsWith('#')) continue
+        const text = (a.innerText || a.textContent || '').trim()
+        if (re.test(href) || re.test(text)) {
+          // Resolve to absolute
+          try {
+            return new URL(href, document.baseURI).toString()
+          } catch {
+            return null
+          }
+        }
+      }
+      return null
+    })
+    if (!link) return null
+    if (!sameSiteOrSameRegistered(link, baseUrl)) return null
+    return link
+  } catch {
+    return null
+  }
+}
+
+/**
+ * After loading the program page, look for a tuition/fees link. If found and
+ * same-site, fetch it and return its innerText (capped). Otherwise null.
+ */
+async function fetchTwoHopText(
+  page: Page,
+  programUrl: string,
+): Promise<{ text: string | null; followedUrl: string | null }> {
+  const link = await findTuitionLink(page, programUrl)
+  if (!link) return { text: null, followedUrl: null }
+  const secondary = await fetchPageText(page, link)
+  return { text: secondary, followedUrl: link }
+}
+
+// ---------------------------------------------------------------------------
+// Regex pre-pass: look for $ amounts near tuition/fee keywords
+// ---------------------------------------------------------------------------
+const TUITION_KEYWORDS_RE = /tuition|fees?|cost|per (year|semester|term)|annual/i
+const DOLLAR_RE = /\$\s?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,6})(?:\.[0-9]{2})?/g
+
+interface RegexHit {
+  amount: number
+  context: string
+}
+
+function regexTuitionPrePass(text: string): RegexHit | null {
+  if (!text) return null
+  const lines = text.split(/\n+/)
+  let best: RegexHit | null = null
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (!TUITION_KEYWORDS_RE.test(line) && (i === 0 || !TUITION_KEYWORDS_RE.test(lines[i - 1]))) {
+      continue
+    }
+    DOLLAR_RE.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = DOLLAR_RE.exec(line)) !== null) {
+      const raw = m[1].replace(/,/g, '')
+      const amount = parseFloat(raw)
+      if (!Number.isFinite(amount)) continue
+      if (amount < 500 || amount > 100000) continue
+      // Prefer larger amounts (usually the total/annual tuition rather than per-credit fees)
+      if (!best || amount > best.amount) {
+        best = { amount, context: line.trim().slice(0, 200) }
+      }
+    }
+  }
+  return best
 }
 
 // ---------------------------------------------------------------------------
@@ -304,9 +425,12 @@ async function main() {
     return
   }
 
-  const filteredSchools = schools.filter(s =>
-    !schoolFilter || s.name.toLowerCase().includes(schoolFilter.toLowerCase())
-  )
+  const filteredSchools = schools.filter(s => {
+    if (universitiesCohort) {
+      return UNIVERSITY_COHORT.some(n => s.name.toLowerCase() === n.toLowerCase())
+    }
+    return !schoolFilter || s.name.toLowerCase().includes(schoolFilter.toLowerCase())
+  })
 
   console.log(`  Schools to process: ${filteredSchools.length}\n`)
 
@@ -321,6 +445,11 @@ async function main() {
 
   let totalStats = { processed: 0, tuition: 0, requirements: 0, duration: 0, description: 0, skipped: 0, failed: 0 }
   let totalCost = 0
+  // Yield counters (step 3)
+  let regexHits = 0
+  let llmHits = 0
+  let twoHopFollowed = 0
+  let twoHopContributed = 0 // regex hit came from the 2-hop page only
 
   for (const school of filteredSchools) {
     // Get programs missing data for this school
@@ -334,7 +463,24 @@ async function main() {
       .eq('school_id', school.id)
       .not('admissions_url', 'is', null)
 
-    const { data: programs } = await progQuery
+    if (excludeUnpublished) {
+      progQuery = progQuery.eq('tuition_unpublished', false)
+    }
+
+    let { data: programs, error: progErr } = await progQuery
+    if (progErr && /tuition_unpublished/i.test(progErr.message)) {
+      // Column doesn't exist yet — retry without the filter
+      const retry = await supabase
+        .from('programs')
+        .select(`
+          id, name, slug, description, duration_months, admissions_url,
+          tuition!left(program_id, total_tuition),
+          admission_requirements!left(program_id, gpa_minimum, other_requirements)
+        `)
+        .eq('school_id', school.id)
+        .not('admissions_url', 'is', null)
+      programs = retry.data
+    }
 
     if (!programs || programs.length === 0) continue
 
@@ -365,16 +511,71 @@ async function main() {
       }
 
       // Fetch page text
-      const pageText = await fetchPageText(page, url)
-      if (!pageText) {
+      const primaryText = await fetchPageText(page, url)
+      if (!primaryText) {
         if (totalStats.failed < 5) console.log(`\n    ✗ No content from: ${url}`)
         process.stdout.write('x')
         totalStats.failed++
         continue
       }
 
-      // Extract with LLM
-      const extracted = await extractWithLLM(pageText, prog.name, school.name)
+      // Try 2-hop: find a tuition/fees/cost link on this page and fetch it
+      const { text: secondaryText, followedUrl } = await fetchTwoHopText(page, url)
+      if (followedUrl) twoHopFollowed++
+      const pageText = secondaryText
+        ? `${primaryText}\n\n---\n[Fees page: ${followedUrl}]\n${secondaryText}`.slice(0, INNERTEXT_CAP + 15000)
+        : primaryText
+
+      // Regex pre-pass — if we find a plausible tuition amount near a
+      // tuition/fee keyword, skip the LLM call entirely.
+      const primaryRegex = regexTuitionPrePass(primaryText)
+      const combinedRegex = regexTuitionPrePass(pageText)
+      const regexHit = combinedRegex
+      if (regexHit && secondaryText && !primaryRegex) twoHopContributed++
+
+      let extracted: ExtractedData | null = null
+      if (regexHit) {
+        regexHits++
+        // Synthesize an ExtractedData shaped result from the regex hit.
+        // Leave everything else null — requirements will still run via LLM
+        // only when missingFilter !== 'tuition'. For now, since the original
+        // script also extracts requirements in one pass, if the program also
+        // needs requirements we still call the LLM but pass the text.
+        const hasReqsAlready =
+          (prog.admission_requirements as any)?.gpa_minimum ||
+          (prog.admission_requirements as any)?.other_requirements
+        if (hasReqsAlready || missingFilter === 'tuition') {
+          extracted = {
+            tuition_domestic: regexHit.amount,
+            tuition_international: null,
+            tuition_per_semester: null,
+            tuition_notes: `regex: "${regexHit.context}"`,
+            gpa_minimum: null,
+            english_tests: null,
+            ielts_min: null,
+            toefl_min: null,
+            required_courses: null,
+            other_requirements: null,
+            duration_months: null,
+            duration_semesters: null,
+            description: null,
+            format: null,
+          }
+        } else {
+          // Still need reqs — fall through to LLM but we already have tuition,
+          // which the LLM will likely also find (that's fine).
+          extracted = await extractWithLLM(pageText, prog.name, school.name)
+          if (extracted && !extracted.tuition_domestic && !extracted.tuition_international) {
+            extracted.tuition_domestic = regexHit.amount
+            extracted.tuition_notes = (extracted.tuition_notes || '') + ` regex:${regexHit.amount}`
+          }
+        }
+      } else {
+        extracted = await extractWithLLM(pageText, prog.name, school.name)
+        if (extracted && (extracted.tuition_domestic || extracted.tuition_international)) {
+          llmHits++
+        }
+      }
       if (!extracted) {
         console.log(`\n    ✗ LLM extraction failed for: ${prog.name}`)
         process.stdout.write('x')
@@ -440,6 +641,8 @@ async function main() {
   console.log(`  Descriptions extracted: ${totalStats.description}`)
   console.log(`  Failed/no URL: ${totalStats.failed + totalStats.skipped}`)
   console.log(`  Estimated cost: $${totalCost.toFixed(2)}`)
+  console.log('')
+  console.log(`  regex_hit=${regexHits} llm_hit=${llmHits} 2hop_followed=${twoHopFollowed} 2hop_contributed=${twoHopContributed} total_found=${totalStats.tuition}`)
 
   if (!applyMode) {
     console.log('\n💡 Run with --apply to write to Supabase.')
