@@ -79,11 +79,49 @@ export async function coverageStats(): Promise<{
   const adjustedDen = Math.max(1, total - unpublishedCount)
   const rawTuition = total ? (100 * (tuitionCount || 0)) / total : 0
   const rawReqs = total ? (100 * (reqsCount || 0)) / total : 0
-  // Adjusted assumes unpublished programs contribute zero tuition rows, which
-  // is a safe approximation because we only flag programs whose tuition is
-  // genuinely unpublished.
-  const adjustedTuition = (100 * (tuitionCount || 0)) / adjustedDen
-  const adjustedReqs = (100 * (reqsCount || 0)) / adjustedDen
+
+  // Adjusted: subtract from BOTH numerator and denominator any tuition/reqs
+  // rows whose program is flagged unpublished. Without this fix, the metric
+  // overstates coverage (Mana review).
+  let adjustedTuitionCount = tuitionCount || 0
+  let adjustedReqsCount = reqsCount || 0
+  if (unpublishedCount > 0) {
+    try {
+      const { data: unpub } = await supabase
+        .from('programs')
+        .select('id')
+        .eq('tuition_unpublished', true)
+      const unpubIds = new Set((unpub || []).map((r: any) => r.id))
+      if (unpubIds.size > 0) {
+        // Pull all tuition program_ids and filter out the unpublished ones
+        const tIds: string[] = []
+        let from = 0
+        while (true) {
+          const { data } = await supabase.from('tuition').select('program_id').range(from, from + 999)
+          if (!data || data.length === 0) break
+          for (const r of data as any[]) tIds.push(r.program_id)
+          if (data.length < 1000) break
+          from += 1000
+        }
+        adjustedTuitionCount = tIds.filter(id => !unpubIds.has(id)).length
+
+        const rIds: string[] = []
+        from = 0
+        while (true) {
+          const { data } = await supabase.from('admission_requirements').select('program_id').range(from, from + 999)
+          if (!data || data.length === 0) break
+          for (const r of data as any[]) rIds.push(r.program_id)
+          if (data.length < 1000) break
+          from += 1000
+        }
+        adjustedReqsCount = rIds.filter(id => !unpubIds.has(id)).length
+      }
+    } catch {
+      // Column missing or query failed — fall back to raw counts.
+    }
+  }
+  const adjustedTuition = (100 * adjustedTuitionCount) / adjustedDen
+  const adjustedReqs = (100 * adjustedReqsCount) / adjustedDen
 
   return {
     totalPrograms: total,

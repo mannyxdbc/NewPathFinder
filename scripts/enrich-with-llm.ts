@@ -110,7 +110,11 @@ Important:
 // ---------------------------------------------------------------------------
 // Fetch page text with Playwright
 // ---------------------------------------------------------------------------
-const INNERTEXT_CAP = 25000 // raised from 12k — too much tuition content was getting truncated
+// Per-page innerText slice cap. When 2-hop runs we use PRIMARY_CAP + SECONDARY_CAP
+// for each page individually so the combined budget is predictable.
+const INNERTEXT_CAP = 25000          // single-page mode
+const PRIMARY_CAP = 15000            // primary page when 2-hop runs
+const SECONDARY_CAP = 15000          // secondary fees page when 2-hop runs
 
 async function fetchPageText(page: Page, url: string): Promise<string | null> {
   try {
@@ -523,15 +527,15 @@ async function main() {
       const { text: secondaryText, followedUrl } = await fetchTwoHopText(page, url)
       if (followedUrl) twoHopFollowed++
       const pageText = secondaryText
-        ? `${primaryText}\n\n---\n[Fees page: ${followedUrl}]\n${secondaryText}`.slice(0, INNERTEXT_CAP + 15000)
+        ? `${primaryText.slice(0, PRIMARY_CAP)}\n\n---\n[Fees page: ${followedUrl}]\n${secondaryText.slice(0, SECONDARY_CAP)}`
         : primaryText
 
-      // Regex pre-pass — if we find a plausible tuition amount near a
-      // tuition/fee keyword, skip the LLM call entirely.
+      // Regex pre-pass — run on each page independently so we can attribute
+      // 2-hop contribution accurately. Skip the LLM call when either page hits.
       const primaryRegex = regexTuitionPrePass(primaryText)
-      const combinedRegex = regexTuitionPrePass(pageText)
-      const regexHit = combinedRegex
-      if (regexHit && secondaryText && !primaryRegex) twoHopContributed++
+      const secondaryRegex = secondaryText ? regexTuitionPrePass(secondaryText) : null
+      const regexHit = primaryRegex || secondaryRegex
+      if (secondaryRegex && !primaryRegex) twoHopContributed++
 
       let extracted: ExtractedData | null = null
       if (regexHit) {

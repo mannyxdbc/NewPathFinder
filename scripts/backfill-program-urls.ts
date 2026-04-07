@@ -233,12 +233,26 @@ async function loadSitemapUrls(sitemapUrls: string[], maxUrls = 50000): Promise<
   return all
 }
 
-function bestSitemapMatch(urls: string[], programName: string, minScore = 55): { url: string; score: number } | null {
+// Reject sitemap URLs that match these path fragments — they look program-ish on
+// keyword scoring but are actually events, blog tags, asset uploads, etc.
+// This is the hard filter. Quality is enforced by the token match threshold.
+const URL_BLOCKLIST = /\/(events|event|tous-evenements|tag|tags|blog|news|sites\/g\/files|uploads|sites\/default\/files|wp-content|asset|assets|gallery|media|press|stories|stories-of|video|videos|podcast|cdn-cgi)\/|\.(jpe?g|png|gif|svg|webp|mp4|mov|webm|ico|css|js)(\?|$)/i
+
+function isPlausibleProgramUrl(url: string): boolean {
+  const path = url.replace(/^https?:\/\/[^\/]+/, '')
+  if (URL_BLOCKLIST.test(path)) return false
+  return true
+}
+
+function bestSitemapMatch(urls: string[], programName: string, minScore = 70): { url: string; score: number } | null {
   const progTokens = Array.from(tokenSet(programName))
   if (progTokens.length === 0) return null
 
   let best: { url: string; score: number } | null = null
   for (const url of urls) {
+    // Hard filter: URL must look like a program page, not an event/asset/blog
+    if (!isPlausibleProgramUrl(url)) continue
+
     // derive text from path/slug
     const path = url.replace(/^https?:\/\/[^\/]+/, '').toLowerCase()
     // Quick prefilter: must contain at least one token
@@ -249,11 +263,8 @@ function bestSitemapMatch(urls: string[], programName: string, minScore = 55): {
     if (!hit) continue
     const pathText = path.replace(/[\-_\/]/g, ' ').replace(/\.html?$/, '')
     const score = tokenSetRatio(programName, pathText)
-    // Prefer URLs that look like program pages
-    const bonus = /program|study|degree|academic|undergrad|graduate|future-students/i.test(path) ? 5 : 0
-    const finalScore = score + bonus
-    if (!best || finalScore > best.score) {
-      best = { url, score: finalScore }
+    if (!best || score > best.score) {
+      best = { url, score }
     }
   }
   if (!best || best.score < minScore) return null
@@ -263,23 +274,6 @@ function bestSitemapMatch(urls: string[], programName: string, minScore = 55): {
 // ---------------------------------------------------------------------------
 // Coverage helper
 // ---------------------------------------------------------------------------
-async function countGoodUrls(): Promise<{ total: number; good: number }> {
-  const { count: total } = await supabase
-    .from('programs')
-    .select('*', { count: 'exact', head: true })
-  const { count: good } = await supabase
-    .from('programs')
-    .select('*', { count: 'exact', head: true })
-    .not('admissions_url', 'is', null)
-    .gte('char_length(admissions_url)' as any, 40)
-  // Fallback: Supabase PostgREST doesn't support char_length filter directly via .gte in all setups.
-  // Do a manual count by paginating.
-  if (good === null || good === undefined) {
-    return await manualCountGoodUrls(total || 0)
-  }
-  return { total: total || 0, good: good || 0 }
-}
-
 async function manualCountGoodUrls(total: number): Promise<{ total: number; good: number }> {
   let good = 0
   let from = 0
@@ -425,7 +419,7 @@ async function main() {
           score = best.score
         }
       } else if (strategy === 'sitemap') {
-        const match = bestSitemapMatch(sitemapUrls, prog.name, 55)
+        const match = bestSitemapMatch(sitemapUrls, prog.name, 70)
         if (match) { newUrl = match.url; score = match.score }
       }
 
