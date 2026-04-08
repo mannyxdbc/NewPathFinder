@@ -93,6 +93,15 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
     ? admissionReqs.other_requirements.replace(/^\[Estimate[^\]]*\]\s*/, '')
     : admissionReqs?.other_requirements
 
+  // URL is "useful" only if it points somewhere deeper than a school homepage.
+  // Bare-domain URLs dump users on the school's front page with no program
+  // context, so we hide the "Apply Now" / "View Full Requirements" CTAs.
+  const admissionsUrl: string | null = program.admissions_url || null
+  const isBareDomain = admissionsUrl
+    ? /^https?:\/\/[^/]+\/?$/i.test(admissionsUrl.trim())
+    : true
+  const hasUsefulUrl = !!admissionsUrl && !isBareDomain
+
   return (
     <>
       <Navigation />
@@ -334,7 +343,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
               </div>
             )}
 
-            {(admissionReqs && (admissionReqs.english_test_required || admissionReqs.english_min_score || admissionReqs.lor_count || admissionReqs.sop_required || admissionReqs.other_requirements)) || program.admissions_url ? (
+            {(admissionReqs && (admissionReqs.english_test_required || admissionReqs.english_min_score || admissionReqs.lor_count || admissionReqs.sop_required || admissionReqs.other_requirements)) || hasUsefulUrl ? (
               <div className="data-section">
                 <h2 className="data-section-title">
                   Application Requirements
@@ -380,10 +389,10 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                     <span className="dv">{reqsOtherClean}</span>
                   </div>
                 )}
-                {program.admissions_url && (
+                {hasUsefulUrl && (
                   <div style={{marginTop: '0.75rem'}}>
                     <a
-                      href={program.admissions_url}
+                      href={admissionsUrl!}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="advisor-link"
@@ -397,7 +406,7 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
             ) : null}
           </div>
 
-          {(advisors.length > 0 || program.admissions_url) && (
+          {(advisors.length > 0 || hasUsefulUrl) && (
             <>
               <h2 className="data-section-title" style={{marginTop: '2rem'}}>Admissions Contact</h2>
               {advisors.length > 0 ? advisors.map((advisor: any, idx: number) => {
@@ -442,9 +451,9 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                         </div>
                       ) : (
                         <div className="advisor-contact">
-                          {program.admissions_url ? (
+                          {hasUsefulUrl ? (
                             <a
-                              href={program.admissions_url}
+                              href={admissionsUrl!}
                               target="_blank"
                               rel="noopener noreferrer"
                               style={{
@@ -480,9 +489,9 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                           Email Advisor
                         </a>
                       )}
-                      {program.admissions_url && (
+                      {hasUsefulUrl && (
                         <a
-                          href={program.admissions_url}
+                          href={admissionsUrl!}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="advisor-link"
@@ -494,14 +503,14 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                     </div>
                   </div>
                 )
-              }) : program.admissions_url && (
+              }) : hasUsefulUrl && (
                 <div className="advisor-card">
                   <div className="advisor-left">
                     <div className="advisor-name">{program.schools.name} Admissions</div>
                     <div className="advisor-role">Admissions Office</div>
                   </div>
                   <a
-                    href={program.admissions_url}
+                    href={admissionsUrl!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="advisor-link"
