@@ -38,7 +38,9 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
         semester_2_tuition,
         fees_per_semester,
         currency,
-        academic_year
+        academic_year,
+        source_url,
+        per_semester_note
       ),
       admission_requirements (
         gpa_minimum,
@@ -82,6 +84,14 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
   const advisors = Array.isArray(program.program_advisors)
     ? program.program_advisors
     : program.program_advisors ? [program.program_advisors] : []
+
+  // Data-tier disclosure flags
+  const tuitionUnpublished = !!program.tuition_unpublished
+  const tuitionIsEstimate = typeof tuitionData?.source_url === 'string' && tuitionData.source_url.startsWith('statscan-tlac:')
+  const reqsIsEstimate = typeof admissionReqs?.other_requirements === 'string' && admissionReqs.other_requirements.startsWith('[Estimate')
+  const reqsOtherClean = reqsIsEstimate
+    ? admissionReqs.other_requirements.replace(/^\[Estimate[^\]]*\]\s*/, '')
+    : admissionReqs?.other_requirements
 
   return (
     <>
@@ -171,11 +181,23 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                 </span>
               </div>
             )}
-            {tuitionData?.total_tuition && (
+            {tuitionUnpublished ? (
               <div className="highlight-item">
                 <span className="highlight-icon" aria-hidden="true">💰</span>
                 <span className="highlight-text">
-                  <strong>Total Tuition:</strong> ${tuitionData.total_tuition.toLocaleString()} {tuitionData.currency || 'CAD'}
+                  <strong>Tuition:</strong> Not published — contact school
+                </span>
+              </div>
+            ) : tuitionData?.total_tuition && (
+              <div className="highlight-item">
+                <span className="highlight-icon" aria-hidden="true">💰</span>
+                <span className="highlight-text">
+                  <strong>{tuitionIsEstimate ? 'Estimated Tuition:' : 'Total Tuition:'}</strong> ${tuitionData.total_tuition.toLocaleString()} {tuitionData.currency || 'CAD'}
+                  {tuitionIsEstimate && (
+                    <span className="data-badge data-badge-estimate" title="Provincial average from Statistics Canada TLAC — verify with school">
+                      Estimate
+                    </span>
+                  )}
                 </span>
               </div>
             )}
@@ -204,9 +226,29 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
               </div>
             </div>
 
-            {tuitionData && (
+            {tuitionUnpublished ? (
               <div className="data-section">
                 <h2 className="data-section-title">Tuition & Fees</h2>
+                <p className="data-disclosure">
+                  Tuition for this program is not published. This is common for apprenticeships,
+                  continuing education, and micro-credential programs where fees vary by cohort.
+                  Contact the school directly for current pricing.
+                </p>
+              </div>
+            ) : tuitionData && (
+              <div className="data-section">
+                <h2 className="data-section-title">
+                  Tuition & Fees
+                  {tuitionIsEstimate && (
+                    <span className="data-badge data-badge-estimate">Estimate</span>
+                  )}
+                </h2>
+                {tuitionIsEstimate && (
+                  <p className="data-disclosure">
+                    Provincial average from Statistics Canada TLAC (2024/2025). Actual tuition at
+                    this school may differ significantly — verify with the school before applying.
+                  </p>
+                )}
                 {tuitionData.total_tuition && (
                   <div className="data-row">
                     <span className="dk">Total Cost</span>
@@ -294,7 +336,18 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
 
             {(admissionReqs && (admissionReqs.english_test_required || admissionReqs.english_min_score || admissionReqs.lor_count || admissionReqs.sop_required || admissionReqs.other_requirements)) || program.admissions_url ? (
               <div className="data-section">
-                <h2 className="data-section-title">Application Requirements</h2>
+                <h2 className="data-section-title">
+                  Application Requirements
+                  {reqsIsEstimate && (
+                    <span className="data-badge data-badge-estimate">Estimate</span>
+                  )}
+                </h2>
+                {reqsIsEstimate && (
+                  <p className="data-disclosure">
+                    Typical entry requirements for this program type. Individual schools may have
+                    different or additional requirements — verify with the school before applying.
+                  </p>
+                )}
                 {admissionReqs?.english_test_required && (
                   <div className="data-row">
                     <span className="dk">English Test</span>
@@ -321,10 +374,10 @@ export default async function ProgramDetailPage({ params }: ProgramDetailPagePro
                     </span>
                   </div>
                 )}
-                {admissionReqs?.other_requirements && (
+                {reqsOtherClean && (
                   <div className="data-row">
                     <span className="dk">Other</span>
-                    <span className="dv">{admissionReqs.other_requirements}</span>
+                    <span className="dv">{reqsOtherClean}</span>
                   </div>
                 )}
                 {program.admissions_url && (

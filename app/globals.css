@@ -446,6 +446,37 @@ body {
 .dv { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--ink); text-align: right; font-weight: 400; }
 .dv.accent { color: var(--accent); font-weight: 500; }
 .dv.green { color: var(--green); font-weight: 500; }
+
+/* Data tier disclosure: "Estimate" badges + explanatory copy */
+.data-badge {
+  display: inline-block;
+  font-family: var(--font);
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 10px;
+  margin-left: 8px;
+  vertical-align: middle;
+  line-height: 1.4;
+}
+.data-badge-estimate {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+.data-disclosure {
+  font-family: var(--font);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ink-4);
+  background: #fffbeb;
+  border-left: 3px solid #f59e0b;
+  padding: 0.625rem 0.75rem;
+  border-radius: 4px;
+  margin-bottom: 0.875rem;
+}
 .dv.amber { color: var(--amber); }
 .dv.red { color: var(--red); }
 
